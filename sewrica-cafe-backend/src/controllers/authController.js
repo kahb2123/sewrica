@@ -41,6 +41,7 @@ const registerUser = async (req, res) => {
         email: user.email,
         phone: user.phone,
         role: user.role,
+        profileImageUrl: user.profileImageUrl || '',
         token: generateToken(user._id)
       });
     }
@@ -76,6 +77,7 @@ const loginUser = async (req, res) => {
       email: user.email,
       phone: user.phone,
       role: user.role,
+      profileImageUrl: user.profileImageUrl || '',
       token: generateToken(user._id)
     });
   } catch (error) {
@@ -96,13 +98,68 @@ const getUserProfile = async (req, res) => {
         name: user.name,
         email: user.email,
         phone: user.phone,
-        role: user.role
+        role: user.role,
+        profileImageUrl: user.profileImageUrl || ''
       });
     } else {
       res.status(404).json({ message: 'User not found' });
     }
   } catch (error) {
     res.status(500).json({ message: error.message });
+  }
+};
+
+const changeOwnPassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    if (typeof currentPassword !== 'string' || typeof newPassword !== 'string') {
+      return res.status(400).json({ message: 'Current password and new password are required' });
+    }
+    if (newPassword.length < 8) {
+      return res.status(400).json({ message: 'New password must be at least 8 characters long' });
+    }
+
+    const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    const passwordMatches = await bcrypt.compare(currentPassword, user.password);
+    if (!passwordMatches) {
+      return res.status(400).json({ message: 'Current password is incorrect' });
+    }
+
+    user.password = await bcrypt.hash(newPassword, 12);
+    await user.save();
+
+    return res.json({ success: true, message: 'Password changed successfully' });
+  } catch (error) {
+    console.error('Error changing own password:', error);
+    return res.status(500).json({ message: 'Failed to change password' });
+  }
+};
+
+const updateOwnProfileImage = async (req, res) => {
+  try {
+    if (!req.file || !req.file.path) {
+      return res.status(400).json({ message: 'Please select a profile image' });
+    }
+
+    const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    user.profileImageUrl = req.file.path;
+    await user.save();
+
+    return res.json({
+      success: true,
+      profileImageUrl: user.profileImageUrl
+    });
+  } catch (error) {
+    console.error('Error updating profile image:', error);
+    return res.status(500).json({ message: 'Failed to update profile image' });
   }
 };
 
@@ -154,6 +211,7 @@ const getUserPermissions = (req, res) => {
       phone: user.phone,
       role: user.role,
       isActive: user.isActive,
+      profileImageUrl: user.profileImageUrl || '',
     },
     permissions: mergedPermissions,
     pageAccess: mergedPageAccess,
@@ -375,6 +433,8 @@ module.exports = {
   registerUser,
   loginUser,
   getUserProfile,
+  changeOwnPassword,
+  updateOwnProfileImage,
   getUserPermissions,
   getRoleMap,
   updatePageAccess,

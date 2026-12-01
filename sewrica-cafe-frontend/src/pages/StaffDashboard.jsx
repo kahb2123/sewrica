@@ -1,8 +1,8 @@
 // src/pages/StaffDashboard.jsx
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { staffService, PERMISSIONS } from '../services/api';
+import { authService, staffService, PERMISSIONS } from '../services/api';
 import { useSocket } from '../context/SocketContext';
 import { useLanguage } from '../context/useLanguage';
 import StaffTaskCard from '../components/StaffTaskCard';
@@ -113,7 +113,7 @@ const groupOrdersByLocation = (orders, role, completed = false) => {
 };
 
 const StaffDashboard = () => {
-  const { user, logout, hasRole, canReadPage, canWritePage } = useAuth();
+  const { user, logout, updateUser, hasRole, canReadPage, canWritePage } = useAuth();
   const { t } = useLanguage();
   const location = useLocation();
   const navigate = useNavigate();
@@ -131,6 +131,65 @@ const StaffDashboard = () => {
     pendingTasks: 0
   });
   const [dailySummary, setDailySummary] = useState(null);
+  const [showAccountSettings, setShowAccountSettings] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [savingPassword, setSavingPassword] = useState(false);
+  const [uploadingProfileImage, setUploadingProfileImage] = useState(false);
+  const profileImageInput = useRef(null);
+
+  const handleProfileImageChange = async (event) => {
+    const image = event.target.files?.[0];
+    event.target.value = '';
+    if (!image) return;
+
+    if (!image.type.startsWith('image/')) {
+      toast.error(t('Please select an image file'));
+      return;
+    }
+    if (image.size > 5 * 1024 * 1024) {
+      toast.error(t('Profile image must be 5MB or smaller'));
+      return;
+    }
+
+    setUploadingProfileImage(true);
+    try {
+      const response = await authService.uploadProfileImage(image);
+      updateUser({ profileImageUrl: response.profileImageUrl });
+      toast.success(t('Profile picture updated'));
+    } catch (error) {
+      toast.error(error.message || t('Failed to upload profile picture'));
+    } finally {
+      setUploadingProfileImage(false);
+    }
+  };
+
+  const handleChangePassword = async (event) => {
+    event.preventDefault();
+    if (newPassword !== confirmNewPassword) {
+      toast.error(t('New passwords do not match'));
+      return;
+    }
+    if (newPassword.length < 8) {
+      toast.error(t('New password must be at least 8 characters long'));
+      return;
+    }
+
+    setSavingPassword(true);
+    try {
+      const response = await authService.changePassword(currentPassword, newPassword);
+      toast.success(response.message || t('Password changed successfully'));
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+      setShowAccountSettings(false);
+    } catch (error) {
+      toast.error(error.message || t('Failed to change password'));
+    } finally {
+      setSavingPassword(false);
+    }
+  };
 
   const handleTabChange = (tab) => {
     if (tab !== activeTab) {
@@ -486,9 +545,26 @@ const StaffDashboard = () => {
     <div className={`staff-dashboard ${isTvMode ? 'tv-mode' : ''}`}>
       {!isTvMode && <div className="dashboard-header">
         <div className="header-left">
-          <div className="staff-avatar-large">
-            {getRoleIcon()}
-          </div>
+          <button
+            type="button"
+            className="staff-avatar-large"
+            onClick={() => profileImageInput.current?.click()}
+            disabled={uploadingProfileImage}
+            aria-label={t('Upload profile picture')}
+            title={t('Upload profile picture')}
+          >
+            {user?.profileImageUrl
+              ? <img src={user.profileImageUrl} alt="" />
+              : getRoleIcon()}
+            <span className="staff-avatar-edit">{uploadingProfileImage ? '…' : '📷'}</span>
+          </button>
+          <input
+            ref={profileImageInput}
+            className="staff-profile-image-input"
+            type="file"
+            accept="image/jpeg,image/png,image/gif,image/webp"
+            onChange={handleProfileImageChange}
+          />
           <div className="staff-info">
             <h1>{t('Welcome')}, {user?.name || t('Staff')}!</h1>
             <p className="role-badge">{getRoleTitle()}</p>
@@ -496,6 +572,9 @@ const StaffDashboard = () => {
           </div>
         </div>
         <div className="header-right">
+          <button className="account-settings-btn" onClick={() => setShowAccountSettings(true)}>
+            ⚙️ {t('Account settings')}
+          </button>
           <button className="logout-btn" onClick={logout}>
             🚪 {t('Logout')}
           </button>
@@ -722,6 +801,89 @@ const StaffDashboard = () => {
       {!isTvMode && (
         <div className={`connection-status ${connected ? 'connected' : 'disconnected'}`}>
           {connected ? '🟢 Connected' : '🔴 Reconnecting...'}
+        </div>
+      )}
+
+      {showAccountSettings && (
+        <div className="account-settings-backdrop" onMouseDown={(event) => {
+          if (event.target === event.currentTarget && !savingPassword) setShowAccountSettings(false);
+        }}>
+          <section
+            className="account-settings-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="account-settings-title"
+          >
+            <div className="account-settings-heading">
+              <h2 id="account-settings-title">{t('Account settings')}</h2>
+              <button
+                type="button"
+                className="account-settings-close"
+                onClick={() => setShowAccountSettings(false)}
+                aria-label={t('Close')}
+                disabled={savingPassword}
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="profile-picture-setting">
+              {user?.profileImageUrl
+                ? <img src={user.profileImageUrl} alt={t('Profile')} />
+                : <span>{getRoleIcon()}</span>}
+              <div>
+                <strong>{t('Profile picture')}</strong>
+                <p>{t('Upload a JPG, PNG, GIF, or WebP image up to 5MB.')}</p>
+                <button
+                  type="button"
+                  className="account-settings-secondary"
+                  onClick={() => profileImageInput.current?.click()}
+                  disabled={uploadingProfileImage}
+                >
+                  {uploadingProfileImage ? t('Uploading...') : t('Choose image')}
+                </button>
+              </div>
+            </div>
+
+            <form className="change-password-form" onSubmit={handleChangePassword}>
+              <h3>{t('Change password')}</h3>
+              <label>
+                {t('Current password')}
+                <input
+                  type="password"
+                  value={currentPassword}
+                  onChange={(event) => setCurrentPassword(event.target.value)}
+                  autoComplete="current-password"
+                  required
+                />
+              </label>
+              <label>
+                {t('New password')}
+                <input
+                  type="password"
+                  value={newPassword}
+                  onChange={(event) => setNewPassword(event.target.value)}
+                  autoComplete="new-password"
+                  minLength={8}
+                  required
+                />
+              </label>
+              <label>
+                {t('Confirm new password')}
+                <input
+                  type="password"
+                  value={confirmNewPassword}
+                  onChange={(event) => setConfirmNewPassword(event.target.value)}
+                  autoComplete="new-password"
+                  minLength={8}
+                  required
+                />
+              </label>
+              <button type="submit" className="account-settings-submit" disabled={savingPassword}>
+                {savingPassword ? t('Saving...') : t('Update password')}
+              </button>
+            </form>
+          </section>
         </div>
       )}
     </div>

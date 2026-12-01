@@ -4,6 +4,8 @@ const {
   registerUser, 
   loginUser, 
   getUserProfile,
+  changeOwnPassword,
+  updateOwnProfileImage,
   getUserPermissions,
   getRoleMap,
   updatePageAccess,
@@ -13,11 +15,14 @@ const {
 } = require('../controllers/authController');
 const { protect } = require('../middleware/authMiddleware');
 const { requireRole, requirePermission } = require('../middleware/roleMiddleware');
+const { uploadProfileImage } = require('../middleware/uploadMiddleware');
 
 router.post('/register', registerUser);
 router.post('/login', loginUser);
 
 router.get('/profile', protect, getUserProfile);
+router.put('/profile/password', protect, changeOwnPassword);
+router.put('/profile/image', protect, uploadProfileImage, updateOwnProfileImage);
 router.get('/permissions', protect, getUserPermissions);
 router.get('/roles', protect, requireRole('admin'), getRoleMap);
 router.put('/roles/page-access', protect, requireRole('admin'), updatePageAccess);

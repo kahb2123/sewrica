@@ -71,7 +71,8 @@ export const authService = {
           name: response.data.name,
           email: response.data.email,
           phone: response.data.phone,
-          role: response.data.role || 'customer'
+          role: response.data.role || 'customer',
+          profileImageUrl: response.data.profileImageUrl || ''
         };
         
         sessionStorage.setItem('token', response.data.token);
@@ -100,7 +101,8 @@ export const authService = {
           name: response.data.name,
           email: response.data.email,
           phone: response.data.phone,
-          role: response.data.role || 'customer'
+          role: response.data.role || 'customer',
+          profileImageUrl: response.data.profileImageUrl || ''
         };
         
         sessionStorage.setItem('token', response.data.token);
@@ -165,6 +167,28 @@ export const authService = {
       return response.data;
     } catch (error) {
       throw error.response?.data || { message: 'Failed to get profile' };
+    }
+  },
+
+  changePassword: async (currentPassword, newPassword) => {
+    try {
+      const response = await api.put('/auth/profile/password', { currentPassword, newPassword });
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || { message: 'Failed to change password' };
+    }
+  },
+
+  uploadProfileImage: async (image) => {
+    try {
+      const formData = new FormData();
+      formData.append('image', image);
+      const response = await api.put('/auth/profile/image', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || { message: 'Failed to upload profile image' };
     }
   },
 
