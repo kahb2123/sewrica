@@ -13,13 +13,28 @@ import { useAuth } from '../context/AuthContext'; // ✅ ADD THIS IMPORT
 import { useLanguage } from '../context/useLanguage';
 import './Login.css';
 
+const getSafeReturnTo = (value) => {
+  if (!value) return '/';
+
+  try {
+    const destination = new URL(value, window.location.origin);
+    if (destination.origin !== window.location.origin || destination.pathname.startsWith('//')) {
+      return '/';
+    }
+
+    return `${destination.pathname}${destination.search}${destination.hash}`;
+  } catch {
+    return '/';
+  }
+};
+
 const Login = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, loading: authLoading, login } = useAuth();
   const { t } = useLanguage();
   const params = new URLSearchParams(location.search);
-  const returnTo = params.get('returnTo') || '/';
+  const returnTo = getSafeReturnTo(params.get('returnTo'));
   const [isLogin, setIsLogin] = useState(params.get('mode') !== 'signup');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
