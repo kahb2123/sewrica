@@ -12,7 +12,7 @@ const {
   requirePagePermission,
 } = require('../middleware/roleMiddleware');
 const { PERMISSIONS } = require('../config/roleMap');
-const mongoose = require('mongoose');
+const isValidObjectId = (id) => /^[a-f\d]{24}$/i.test(String(id || ''));
 const DeliveryMaterial = require('../models/DeliveryMaterial');
 const MaterialRequest = require('../models/MaterialRequest');
 const Order = require('../models/Order');
@@ -129,7 +129,7 @@ router.put(
   requirePermission(PERMISSIONS.MATERIALS_MANAGE),
   async (req, res) => {
     try {
-      if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      if (!isValidObjectId(req.params.id)) {
         return res.status(400).json({ success: false, message: 'Invalid material ID' });
       }
 
@@ -165,7 +165,7 @@ router.patch(
   requirePermission(PERMISSIONS.MATERIALS_MANAGE),
   async (req, res) => {
     try {
-      if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      if (!isValidObjectId(req.params.id)) {
         return res.status(400).json({ success: false, message: 'Invalid material ID' });
       }
 
@@ -197,7 +197,7 @@ router.delete(
   requirePermission(PERMISSIONS.MATERIALS_MANAGE),
   async (req, res) => {
     try {
-      if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      if (!isValidObjectId(req.params.id)) {
         return res.status(400).json({ success: false, message: 'Invalid material ID' });
       }
 
@@ -228,7 +228,7 @@ router.post(
     try {
       const { materialId, quantity, orderNumber, notes } = req.body;
 
-      if (!materialId || !mongoose.Types.ObjectId.isValid(materialId)) {
+      if (!materialId || !isValidObjectId(materialId)) {
         return res.status(400).json({ success: false, message: 'A valid material is required' });
       }
       const qty = Number(quantity);
@@ -296,7 +296,7 @@ router.patch(
   requireRole('delivery'),
   async (req, res) => {
     try {
-      if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      if (!isValidObjectId(req.params.id)) {
         return res.status(400).json({ success: false, message: 'Invalid request ID' });
       }
 
@@ -313,7 +313,7 @@ router.patch(
 
       const updates = {};
       if (req.body.materialId !== undefined) {
-        if (!mongoose.Types.ObjectId.isValid(req.body.materialId)) {
+        if (!isValidObjectId(req.body.materialId)) {
           return res.status(400).json({ success: false, message: 'A valid material is required' });
         }
 
@@ -421,7 +421,7 @@ router.delete(
   requireRole('admin', 'cashier'),
   async (req, res) => {
     try {
-      if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      if (!isValidObjectId(req.params.id)) {
         return res.status(400).json({ success: false, message: 'Invalid request ID' });
       }
 
@@ -500,7 +500,7 @@ router.patch(
   requirePermission(PERMISSIONS.MATERIALS_VIEW_ALL),
   async (req, res) => {
     try {
-      if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      if (!isValidObjectId(req.params.id)) {
         return res.status(400).json({ success: false, message: 'Invalid request ID' });
       }
 
@@ -555,7 +555,7 @@ router.patch(
   '/requests/:id/cancel',
   async (req, res) => {
     try {
-      if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      if (!isValidObjectId(req.params.id)) {
         return res.status(400).json({ success: false, message: 'Invalid request ID' });
       }
 
@@ -592,7 +592,7 @@ router.patch(
   requirePermission(PERMISSIONS.MATERIALS_VIEW_ALL),
   async (req, res) => {
     try {
-      if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      if (!isValidObjectId(req.params.id)) {
         return res.status(400).json({ success: false, message: 'Invalid request ID' });
       }
 
