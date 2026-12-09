@@ -21,6 +21,7 @@ const MaterialTab = ({ readOnly = false }) => {
   const { user, isAuthenticated, canReadPage } = useAuth();
   const { t } = useLanguage();
   const isCashier = user?.role?.toLowerCase() === 'cashier';
+  const canDeleteRequests = user?.role?.toLowerCase() === 'admin' || isCashier;
   const [materials, setMaterials] = useState([]);
   const [materialRequests, setMaterialRequests] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -41,6 +42,7 @@ const MaterialTab = ({ readOnly = false }) => {
   const [deletingId, setDeletingId] = useState(null);
   const [activeSubTab, setActiveSubTab] = useState(readOnly ? 'display' : 'manage');
   const [submittingRequest, setSubmittingRequest] = useState(null);
+  const [deletingRequestId, setDeletingRequestId] = useState(null);
   const [materialReport, setMaterialReport] = useState([]);
   const [reportLoading, setReportLoading] = useState(false);
 
@@ -215,6 +217,20 @@ const MaterialTab = ({ readOnly = false }) => {
       toast.error(error.response?.data?.message || t('Failed to fulfil material request'));
     } finally {
       setSubmittingRequest(null);
+    }
+  };
+
+  const deleteRequest = async (requestId) => {
+    if (!window.confirm(t('Delete this request from history? Inventory will not be changed.'))) return;
+    setDeletingRequestId(requestId);
+    try {
+      await materialService.deleteRequest(requestId);
+      setMaterialRequests((current) => current.filter((request) => request._id !== requestId));
+      toast.success(t('Material request deleted'));
+    } catch (error) {
+      toast.error(error.response?.data?.message || t('Failed to delete material request'));
+    } finally {
+      setDeletingRequestId(null);
     }
   };
 
@@ -482,7 +498,7 @@ const MaterialTab = ({ readOnly = false }) => {
                     <th>{t('Qty')}</th>
                     <th>{t('Status')}</th>
                     <th>{t('Requested At')}</th>
-                    {!readOnly && <th>{t('Action')}</th>}
+                    {canDeleteRequests && <th>{t('Action')}</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -499,26 +515,35 @@ const MaterialTab = ({ readOnly = false }) => {
                         </span>
                       </td>
                       <td>{new Date(r.createdAt).toLocaleString()}</td>
-                      {!readOnly && (
+                      {canDeleteRequests && (
                         <td>
-                          {r.status === 'pending' && (
-                          <button
-                            className="btn-fulfill"
-                            onClick={() => fulfillRequest(r._id)}
-                            disabled={submittingRequest === r._id}
-                          >
-                            {submittingRequest === r._id ? t('Fulfilling…') : t('Fulfill')}
-                          </button>
-                          )}
-                          {r.status === 'fulfilled' && (
-                          <button
-                            className="btn-return"
-                            onClick={() => returnRequest(r._id)}
-                            disabled={submittingRequest === r._id}
-                          >
-                            {submittingRequest === r._id ? t('Returning…') : t('Complete')}
-                          </button>
-                          )}
+                          <div className="material-request-actions">
+                            {!readOnly && r.status === 'pending' && (
+                              <button
+                                className="btn-fulfill"
+                                onClick={() => fulfillRequest(r._id)}
+                                disabled={submittingRequest === r._id || deletingRequestId === r._id}
+                              >
+                                {submittingRequest === r._id ? t('Fulfilling…') : t('Fulfill')}
+                              </button>
+                            )}
+                            {!readOnly && r.status === 'fulfilled' && (
+                              <button
+                                className="btn-return"
+                                onClick={() => returnRequest(r._id)}
+                                disabled={submittingRequest === r._id || deletingRequestId === r._id}
+                              >
+                                {submittingRequest === r._id ? t('Returning…') : t('Complete')}
+                              </button>
+                            )}
+                            <button
+                              className="btn-delete-request"
+                              onClick={() => deleteRequest(r._id)}
+                              disabled={deletingRequestId === r._id || submittingRequest === r._id}
+                            >
+                              {deletingRequestId === r._id ? t('Deleting…') : t('Delete')}
+                            </button>
+                          </div>
                         </td>
                       )}
                     </tr>

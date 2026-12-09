@@ -480,3 +480,70 @@
   padding: 20px;
   color: #6b7280;
 }
+
+.request-actions,
+.material-edit-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-edit-sm {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.btn-edit-sm:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.material-edit-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(17, 24, 39, 0.55);
+}
+
+.material-edit-modal {
+  width: min(100%, 480px);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 24px;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
+}
+
+.material-edit-modal h2 {
+  margin: 0 0 18px;
+  color: #111827;
+  font-size: 1.2rem;
+}
+
+.material-edit-modal .form-group {
+  margin-bottom: 14px;
+}
+
+.material-edit-modal select,
+.material-edit-modal input {
+  min-height: 40px;
+}
+
+.material-edit-actions {
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+
+.material-edit-actions .btn-cancel-sm {
+  min-height: 40px;
+}

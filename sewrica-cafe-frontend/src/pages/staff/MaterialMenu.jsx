@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/useLanguage';
-import { materialService, orderService } from '../../services/api';
+import { materialService } from '../../services/api';
 import { toast } from 'react-toastify';
 import './MaterialMenu.css';
 
@@ -20,8 +20,6 @@ const MaterialMenu = () => {
   const isDelivery = hasRole('delivery');
   const [materials, setMaterials] = useState([]);
   const [requests, setRequests] = useState([]);
-  const [assignedOrders, setAssignedOrders] = useState([]);
-  const [selectedOrder, setSelectedOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [requestLoading, setRequestLoading] = useState(false);
   const [notes, setNotes] = useState('');
@@ -29,6 +27,9 @@ const MaterialMenu = () => {
   const [activeSection, setActiveSection] = useState('menu');
   const [searchOrder, setSearchOrder] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
+  const [editingRequest, setEditingRequest] = useState(null);
+  const [editForm, setEditForm] = useState({ materialId: '', quantity: '', notes: '' });
+  const [editLoading, setEditLoading] = useState(false);
 
   const loadMaterials = useCallback(async () => {
     try {
@@ -43,19 +44,6 @@ const MaterialMenu = () => {
       setLoading(false);
     }
   }, [t]);
-
-  const loadAssignedOrders = useCallback(async () => {
-    try {
-      const orders = await orderService.getMyDeliveryOrders();
-      // Filter for active orders that are not yet delivered
-      const activeOrders = orders.filter(o => 
-        ['pending', 'confirmed', 'preparing', 'cooking', 'ready', 'out-for-delivery'].includes(o.status)
-      );
-      setAssignedOrders(activeOrders);
-    } catch (error) {
-      console.error('Error fetching assigned orders:', error);
-    }
-  }, []);
 
   const loadRequests = useCallback(async () => {
     try {
@@ -82,8 +70,7 @@ const MaterialMenu = () => {
     if (!isDelivery) return;
     loadMaterials();
     loadRequests();
-    loadAssignedOrders();
-  }, [isDelivery, loadMaterials, loadRequests, loadAssignedOrders]);
+  }, [isDelivery, loadMaterials, loadRequests]);
 
   const changeQuantity = (materialId, delta) => {
     setSelections((current) => {
@@ -119,10 +106,6 @@ const MaterialMenu = () => {
       toast.warning(t('Select at least one material'));
       return;
     }
-    if (!selectedOrder) {
-      toast.warning(t('Please select an order first'));
-      return;
-    }
 
     setRequestLoading(true);
     try {
@@ -130,7 +113,6 @@ const MaterialMenu = () => {
         materialId: items[0].materialId,
         quantity: items[0].quantity,
         notes,
-        orderNumber: selectedOrder.orderNumber || selectedOrder.dailyOrderNumber,
       });
       // If multiple materials, record each as its own request
       for (let i = 1; i < items.length; i += 1) {
@@ -138,7 +120,6 @@ const MaterialMenu = () => {
           materialId: items[i].materialId,
           quantity: items[i].quantity,
           notes,
-          orderNumber: selectedOrder.orderNumber || selectedOrder.dailyOrderNumber,
         });
       }
       toast.success(t('Material request recorded'));
@@ -161,6 +142,40 @@ const MaterialMenu = () => {
       loadRequests();
     } catch (error) {
       toast.error(error.response?.data?.message || t('Failed to cancel request'));
+    }
+  };
+
+  const startEditingRequest = (request) => {
+    setEditingRequest(request);
+    setEditForm({
+      materialId: request.material?._id || request.material || '',
+      quantity: String(request.quantity || ''),
+      notes: request.notes || '',
+    });
+  };
+
+  const saveRequestEdit = async (e) => {
+    e.preventDefault();
+    const quantity = Number(editForm.quantity);
+    if (!editForm.materialId || !Number.isInteger(quantity) || quantity < 1) {
+      toast.warning(t('Select a material and enter a valid quantity'));
+      return;
+    }
+
+    setEditLoading(true);
+    try {
+      await materialService.updateRequest(editingRequest._id, {
+        materialId: editForm.materialId,
+        quantity,
+        notes: editForm.notes,
+      });
+      toast.success(t('Material request updated'));
+      setEditingRequest(null);
+      await loadRequests();
+    } catch (error) {
+      toast.error(error.response?.data?.message || t('Failed to update material request'));
+    } finally {
+      setEditLoading(false);
     }
   };
 
@@ -232,27 +247,6 @@ const MaterialMenu = () => {
             ) : (
               <>
                 <form onSubmit={placeRequest} className="request-form">
-                  <div className="form-group">
-                    <label>{t('Select Order *')}</label>
-                    <select
-                      value={selectedOrder ? (selectedOrder.orderNumber || selectedOrder.dailyOrderNumber || selectedOrder._id) : ''}
-                      onChange={(e) => {
-                        const selected = assignedOrders.find(o => (o.orderNumber || o.dailyOrderNumber || o._id) === e.target.value);
-                        setSelectedOrder(selected || null);
-                      }}
-                      required
-                    >
-                      <option value="">{t('Select an assigned order...')}</option>
-                      {assignedOrders.map((order) => (
-                        <option key={order._id} value={order.orderNumber || order.dailyOrderNumber || order._id}>
-                          #{order.orderNumber || order.dailyOrderNumber || order._id} - {order.customer?.name || order.orderName || t('No Customer')} - {order.status}
-                        </option>
-                      ))}
-                    </select>
-                    {assignedOrders.length === 0 && (
-                      <small className="form-hint">{t('No active assigned orders. Please check your delivery dashboard.')}</small>
-                    )}
-                  </div>
                   <div className="form-group">
                     <label>{t('Notes (optional)')}</label>
                     <input
@@ -352,6 +346,65 @@ const MaterialMenu = () => {
         </section>
       )}
 
+      {editingRequest && (
+        <div
+          className="material-edit-overlay"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && !editLoading) setEditingRequest(null);
+          }}
+        >
+          <div className="material-edit-modal" role="dialog" aria-modal="true" aria-labelledby="edit-request-title">
+            <h2 id="edit-request-title">{t('Edit Material Request')}</h2>
+            <form onSubmit={saveRequestEdit}>
+              <div className="form-group">
+                <label htmlFor="edit-request-material">{t('Material')}</label>
+                <select
+                  id="edit-request-material"
+                  value={editForm.materialId}
+                  onChange={(e) => setEditForm({ ...editForm, materialId: e.target.value })}
+                  required
+                >
+                  <option value="">{t('Select a material...')}</option>
+                  {materials.map((material) => (
+                    <option key={material._id} value={material._id}>{material.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="form-group">
+                <label htmlFor="edit-request-quantity">{t('Quantity')}</label>
+                <input
+                  id="edit-request-quantity"
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={editForm.quantity}
+                  onChange={(e) => setEditForm({ ...editForm, quantity: e.target.value })}
+                  required
+                />
+              </div>
+              <div className="form-group">
+                <label htmlFor="edit-request-notes">{t('Notes (optional)')}</label>
+                <input
+                  id="edit-request-notes"
+                  type="text"
+                  value={editForm.notes}
+                  onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })}
+                  placeholder={t('Add notes...')}
+                />
+              </div>
+              <div className="material-edit-actions">
+                <button type="submit" className="btn-submit" disabled={editLoading}>
+                  {editLoading ? t('Saving...') : t('Save Changes')}
+                </button>
+                <button type="button" className="btn-cancel-sm" onClick={() => setEditingRequest(null)} disabled={editLoading}>
+                  {t('Cancel')}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {activeSection === 'history' && (
         <section className="material-history-section">
           <div className="history-toolbar">
@@ -418,12 +471,21 @@ const MaterialMenu = () => {
                             </td>
                             <td>
                               {r.status === 'pending' && (
-                                <button
-                                  className="btn-cancel-sm"
-                                  onClick={() => cancelRequest(r._id)}
-                                >
-                                  {t('Cancel')}
-                                </button>
+                                <div className="request-actions">
+                                  <button
+                                    className="btn-edit-sm"
+                                    onClick={() => startEditingRequest(r)}
+                                    disabled={Boolean(editingRequest) || editLoading}
+                                  >
+                                    {t('Edit')}
+                                  </button>
+                                  <button
+                                    className="btn-cancel-sm"
+                                    onClick={() => cancelRequest(r._id)}
+                                  >
+                                    {t('Cancel')}
+                                  </button>
+                                </div>
                               )}
                             </td>
                           </tr>

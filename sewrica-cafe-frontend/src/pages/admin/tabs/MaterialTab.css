@@ -645,6 +645,35 @@
   cursor: not-allowed;
 }
 
+.material-request-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.btn-delete-request {
+  background: #fff;
+  color: #dc2626;
+  border: 1px solid #fca5a5;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-delete-request:hover:not(:disabled) {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.btn-delete-request:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .btn-refresh {
   background: #f3f4f6;
   border: 1px solid #d1d5db;

@@ -1,8 +1,8 @@
-﻿// src/routes/materialRoutes.js
+// src/routes/materialRoutes.js
 // Delivery Material Management & Tracking
 //
 // Admin: create, edit, enable/disable, delete delivery materials; view & fulfil all requests; usage reports.
-// Delivery staff: request/take materials linked to an existing Order Number; view own request history.
+// Delivery staff: request/take materials without needing an order; view own request history.
 const express = require('express');
 const router = express.Router();
 const { protect } = require('../middleware/authMiddleware');
@@ -12,7 +12,7 @@ const {
   requirePagePermission,
 } = require('../middleware/roleMiddleware');
 const { PERMISSIONS } = require('../config/roleMap');
-const { isValidObjectId } = require('../models/documentModel');
+const mongoose = require('mongoose');
 const DeliveryMaterial = require('../models/DeliveryMaterial');
 const MaterialRequest = require('../models/MaterialRequest');
 const Order = require('../models/Order');
@@ -129,7 +129,7 @@ router.put(
   requirePermission(PERMISSIONS.MATERIALS_MANAGE),
   async (req, res) => {
     try {
-      if (!isValidObjectId(req.params.id)) {
+      if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
         return res.status(400).json({ success: false, message: 'Invalid material ID' });
       }
 
@@ -165,7 +165,7 @@ router.patch(
   requirePermission(PERMISSIONS.MATERIALS_MANAGE),
   async (req, res) => {
     try {
-      if (!isValidObjectId(req.params.id)) {
+      if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
         return res.status(400).json({ success: false, message: 'Invalid material ID' });
       }
 
@@ -197,7 +197,7 @@ router.delete(
   requirePermission(PERMISSIONS.MATERIALS_MANAGE),
   async (req, res) => {
     try {
-      if (!isValidObjectId(req.params.id)) {
+      if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
         return res.status(400).json({ success: false, message: 'Invalid material ID' });
       }
 
@@ -218,7 +218,7 @@ router.delete(
 
 // ========== MATERIAL REQUESTS (DELIVERY STAFF) ==========
 
-// @desc    Request/take delivery materials for an order
+// @desc    Request/take delivery materials
 // @route   POST /api/materials/requests
 // @access  Delivery staff only
 router.post(
@@ -228,7 +228,7 @@ router.post(
     try {
       const { materialId, quantity, orderNumber, notes } = req.body;
 
-      if (!materialId || !isValidObjectId(materialId)) {
+      if (!materialId || !mongoose.Types.ObjectId.isValid(materialId)) {
         return res.status(400).json({ success: false, message: 'A valid material is required' });
       }
       const qty = Number(quantity);
@@ -288,6 +288,86 @@ router.post(
   }
 );
 
+// @desc    Edit a delivery staff member's pending material request
+// @route   PATCH /api/materials/requests/:id
+// @access  Request owner (delivery staff), while pending
+router.patch(
+  '/requests/:id',
+  requireRole('delivery'),
+  async (req, res) => {
+    try {
+      if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        return res.status(400).json({ success: false, message: 'Invalid request ID' });
+      }
+
+      const request = await MaterialRequest.findById(req.params.id);
+      if (!request) {
+        return res.status(404).json({ success: false, message: 'Material request not found' });
+      }
+      if (request.requestedBy.toString() !== req.user._id.toString()) {
+        return res.status(403).json({ success: false, message: 'Not authorized to edit this request' });
+      }
+      if (request.status !== 'pending') {
+        return res.status(400).json({ success: false, message: 'Only pending requests can be edited' });
+      }
+
+      const updates = {};
+      if (req.body.materialId !== undefined) {
+        if (!mongoose.Types.ObjectId.isValid(req.body.materialId)) {
+          return res.status(400).json({ success: false, message: 'A valid material is required' });
+        }
+
+        const material = await DeliveryMaterial.findById(req.body.materialId);
+        if (!material) {
+          return res.status(404).json({ success: false, message: 'Material not found' });
+        }
+        if (!material.isActive) {
+          return res.status(400).json({ success: false, message: 'This material is currently disabled' });
+        }
+
+        updates.material = material._id;
+        updates.materialName = material.name;
+        updates.materialCategory = material.category;
+        updates.customCategory = material.customCategory || '';
+        updates.unitPrice = material.price;
+      }
+      if (req.body.quantity !== undefined) {
+        const quantity = Number(req.body.quantity);
+        if (!Number.isInteger(quantity) || quantity < 1) {
+          return res.status(400).json({ success: false, message: 'Quantity must be a whole number of at least 1' });
+        }
+        updates.quantity = quantity;
+      }
+      if (req.body.notes !== undefined) {
+        if (typeof req.body.notes !== 'string') {
+          return res.status(400).json({ success: false, message: 'Notes must be text' });
+        }
+        updates.notes = req.body.notes;
+      }
+      if (!Object.keys(updates).length) {
+        return res.status(400).json({ success: false, message: 'Provide material, quantity, or notes to update' });
+      }
+
+      const updated = await MaterialRequest.findOneAndUpdate(
+        { _id: request._id, requestedBy: req.user._id, status: 'pending' },
+        { $set: updates },
+        { new: true, runValidators: true }
+      )
+        .populate('material', 'name category')
+        .lean();
+
+      if (!updated) {
+        return res.status(409).json({ success: false, message: 'This request is no longer pending' });
+      }
+
+      res.json({ success: true, message: 'Material request updated', request: updated });
+    } catch (error) {
+      console.error('Update material request error:', error);
+      res.status(500).json({ success: false, message: 'Failed to update material request' });
+    }
+  }
+);
+
 // @desc    Get the current delivery staff's own material requests
 // @route   GET /api/materials/requests/my
 // @access  Delivery staff only
@@ -329,6 +409,31 @@ router.get(
     } catch (error) {
       console.error('Get my material requests error:', error);
       res.status(500).json({ success: false, message: 'Failed to fetch material requests' });
+    }
+  }
+);
+
+// @desc    Delete a material request
+// @route   DELETE /api/materials/requests/:id
+// @access  Admin and cashier
+router.delete(
+  '/requests/:id',
+  requireRole('admin', 'cashier'),
+  async (req, res) => {
+    try {
+      if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        return res.status(400).json({ success: false, message: 'Invalid request ID' });
+      }
+
+      const request = await MaterialRequest.findByIdAndDelete(req.params.id);
+      if (!request) {
+        return res.status(404).json({ success: false, message: 'Material request not found' });
+      }
+
+      res.json({ success: true, message: 'Material request deleted' });
+    } catch (error) {
+      console.error('Delete material request error:', error);
+      res.status(500).json({ success: false, message: 'Failed to delete material request' });
     }
   }
 );
@@ -395,7 +500,7 @@ router.patch(
   requirePermission(PERMISSIONS.MATERIALS_VIEW_ALL),
   async (req, res) => {
     try {
-      if (!isValidObjectId(req.params.id)) {
+      if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
         return res.status(400).json({ success: false, message: 'Invalid request ID' });
       }
 
@@ -403,21 +508,33 @@ router.patch(
       if (!request) {
         return res.status(404).json({ success: false, message: 'Material request not found' });
       }
+      if (request.status !== 'pending') {
+        return res.status(400).json({ success: false, message: 'Only pending requests can be fulfilled' });
+      }
 
-      request.status = 'fulfilled';
-      request.fulfilledBy = req.user._id;
-      request.fulfilledByName = req.user.name || '';
-      request.fulfilledAt = new Date();
+      const fulfilledRequest = await MaterialRequest.findOneAndUpdate(
+        { _id: request._id, status: 'pending' },
+        {
+          $set: {
+            status: 'fulfilled',
+            fulfilledBy: req.user._id,
+            fulfilledByName: req.user.name || '',
+            fulfilledAt: new Date(),
+          },
+        },
+        { new: true }
+      );
+      if (!fulfilledRequest) {
+        return res.status(409).json({ success: false, message: 'This request is no longer pending' });
+      }
 
-      const material = await DeliveryMaterial.findById(request.material);
+      const material = await DeliveryMaterial.findById(fulfilledRequest.material);
       if (material) {
-        material.quantityInStock = Math.max(0, Number(material.quantityInStock || 0) - Number(request.quantity || 0));
+        material.quantityInStock = Math.max(0, Number(material.quantityInStock || 0) - Number(fulfilledRequest.quantity || 0));
         await material.save();
       }
 
-      await request.save();
-
-      const updated = await MaterialRequest.findById(request._id)
+      const updated = await MaterialRequest.findById(fulfilledRequest._id)
         .populate('requestedBy', 'name role')
         .populate('fulfilledBy', 'name role')
         .populate('material', 'name category')
@@ -438,7 +555,7 @@ router.patch(
   '/requests/:id/cancel',
   async (req, res) => {
     try {
-      if (!isValidObjectId(req.params.id)) {
+      if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
         return res.status(400).json({ success: false, message: 'Invalid request ID' });
       }
 
@@ -475,7 +592,7 @@ router.patch(
   requirePermission(PERMISSIONS.MATERIALS_VIEW_ALL),
   async (req, res) => {
     try {
-      if (!isValidObjectId(req.params.id)) {
+      if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
         return res.status(400).json({ success: false, message: 'Invalid request ID' });
       }
 
