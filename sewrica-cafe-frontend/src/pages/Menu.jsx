@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   FaClock, FaStar, FaStarHalfAlt, FaRegStar, 
   FaLeaf, FaSearch, FaFilter, FaShoppingCart,
@@ -369,10 +369,10 @@ const Menu = () => {
 
   const getSpiceLevelIcon = (level) => {
     switch(level?.toLowerCase()) {
-      case 'mild': return '≡ƒƒó';
-      case 'medium': return '≡ƒƒí';
-      case 'spicy': return '≡ƒö┤';
-      default: return 'ΓÜ¬';
+      case 'mild': return '🟢';
+      case 'medium': return '🟡';
+      case 'spicy': return '🔴';
+      default: return '⚪';
     }
   };
 

@@ -1,4 +1,4 @@
-﻿/* PaymentConfirmation.css - Updated with Sewrica Brand Design */
+/* PaymentConfirmation.css - Updated with Sewrica Brand Design */
 
 :root {
   --primary-dark: var(--sewrica-dark);
@@ -49,7 +49,7 @@
 }
 
 .success-header::before {
-  content: '≡ƒì╜∩╕Å';
+  content: '🍽️';
   position: absolute;
   font-size: 140px;
   opacity: 0.05;
@@ -60,7 +60,7 @@
 }
 
 .success-header::after {
-  content: '≡ƒÑÿ';
+  content: '🥘';
   position: absolute;
   font-size: 120px;
   opacity: 0.05;

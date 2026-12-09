@@ -1,4 +1,4 @@
-﻿import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-toastify';
 import { useAuth } from '../../../context/AuthContext';
 import { ingredientService } from '../../../services/api';
@@ -226,7 +226,7 @@ const StockTab = ({ readOnly = false, initialDemoMode = false, lockDemoMode = fa
   const formatQuantities = (quantities) => {
     const entries = Object.entries(quantities || {});
     return entries.length
-      ? entries.map(([unit, quantity]) => `${Number(quantity.toFixed(2))} ${unit}`).join(' ┬╖ ')
+      ? entries.map(([unit, quantity]) => `${Number(quantity.toFixed(2))} ${unit}`).join(' · ')
       : '0';
   };
 
@@ -733,49 +733,49 @@ const StockTab = ({ readOnly = false, initialDemoMode = false, lockDemoMode = fa
           onClick={() => { setActiveSubTab('manage'); setActiveView('manage'); }}
           type="button"
         >
-          ≡ƒöä Stock In / Out
+          🔄 Stock In / Out
         </button>
         <button
           className={activeSubTab === 'recipes' ? 'stock-sub-tab active' : 'stock-sub-tab'}
           onClick={() => setActiveSubTab('recipes')}
           type="button"
         >
-          ≡ƒº╛ Recipes
+          🧾 Recipes
         </button>
         <button
           className={activeSubTab === 'purchase-orders' ? 'stock-sub-tab active' : 'stock-sub-tab'}
           onClick={() => setActiveSubTab('purchase-orders')}
           type="button"
         >
-          ≡ƒôï Purchase Orders
+          📋 Purchase Orders
         </button>
         <button
           className={activeSubTab === 'inventory' ? 'stock-sub-tab active' : 'stock-sub-tab'}
           onClick={() => setActiveSubTab('inventory')}
           type="button"
         >
-          ΓÖ╗∩╕Å Waste & Adjustments
+          ♻️ Waste & Adjustments
         </button>
         <button
           className={activeSubTab === 'financials' ? 'stock-sub-tab active' : 'stock-sub-tab'}
           onClick={() => setActiveSubTab('financials')}
           type="button"
         >
-          ≡ƒÆ░ Financials
+          💰 Financials
         </button>
         <button
           className={activeSubTab === 'expenses' ? 'stock-sub-tab active' : 'stock-sub-tab'}
           onClick={() => setActiveSubTab('expenses')}
           type="button"
         >
-          ≡ƒº╛ Expenses
+          🧾 Expenses
         </button>
         <button
           className={activeSubTab === 'tax' ? 'stock-sub-tab active' : 'stock-sub-tab'}
           onClick={() => setActiveSubTab('tax')}
           type="button"
         >
-          ≡ƒº╛ Tax
+          🧾 Tax
         </button>
       </div>
     </div>
@@ -787,7 +787,7 @@ const StockTab = ({ readOnly = false, initialDemoMode = false, lockDemoMode = fa
       <>
         {demoNotice}
         <button className="stock-refresh stock-sub-back" onClick={backToStock} type="button">
-          ΓåÉ Back to Inventory & Finance
+          ← Back to Inventory & Finance
         </button>
         <RecipeTab key={`recipes-${demoVersion}`} readOnly={readOnly} demoMode={demoMode} />
       </>
@@ -798,7 +798,7 @@ const StockTab = ({ readOnly = false, initialDemoMode = false, lockDemoMode = fa
       <>
         {demoNotice}
         <button className="stock-refresh stock-sub-back" onClick={backToStock} type="button">
-          ΓåÉ Back to Inventory & Finance
+          ← Back to Inventory & Finance
         </button>
         <PurchaseOrderTab key={`purchase-orders-${demoVersion}`} readOnly={readOnly} demoMode={demoMode} />
       </>
@@ -809,7 +809,7 @@ const StockTab = ({ readOnly = false, initialDemoMode = false, lockDemoMode = fa
       <>
         {demoNotice}
         <button className="stock-refresh stock-sub-back" onClick={backToStock} type="button">
-          ΓåÉ Back to Inventory & Finance
+          ← Back to Inventory & Finance
         </button>
         <InventoryTab key={`inventory-${demoVersion}`} readOnly={readOnly} demoMode={demoMode} />
       </>
@@ -820,7 +820,7 @@ const StockTab = ({ readOnly = false, initialDemoMode = false, lockDemoMode = fa
       <>
         {demoNotice}
         <button className="stock-refresh stock-sub-back" onClick={backToStock} type="button">
-          ΓåÉ Back to Inventory & Finance
+          ← Back to Inventory & Finance
         </button>
         <FinancialTab key={`financials-${demoVersion}`} readOnly={readOnly} demoMode={demoMode} />
       </>
@@ -831,7 +831,7 @@ const StockTab = ({ readOnly = false, initialDemoMode = false, lockDemoMode = fa
       <>
         {demoNotice}
         <button className="stock-refresh stock-sub-back" onClick={backToStock} type="button">
-          ΓåÉ Back to Inventory & Finance
+          ← Back to Inventory & Finance
         </button>
         <ExpenseTab key={`expenses-${demoVersion}`} readOnly={readOnly} demoMode={demoMode} />
       </>
@@ -842,7 +842,7 @@ const StockTab = ({ readOnly = false, initialDemoMode = false, lockDemoMode = fa
       <>
         {demoNotice}
         <button className="stock-refresh stock-sub-back" onClick={backToStock} type="button">
-          ΓåÉ Back to Inventory & Finance
+          ← Back to Inventory & Finance
         </button>
         <TaxTab key={`tax-${demoVersion}`} readOnly={readOnly} demoMode={demoMode} />
       </>
@@ -953,7 +953,7 @@ const StockTab = ({ readOnly = false, initialDemoMode = false, lockDemoMode = fa
                   <article className="stock-report-metric" key={reason.key}>
                     <span>{reason.label}</span>
                     <strong>{formatQuantities(totals?.quantities)}</strong>
-                    <small>{totals?.count || 0} movement{totals?.count === 1 ? '' : 's'} ┬╖ ETB {currency.format(totals?.value || 0)}</small>
+                    <small>{totals?.count || 0} movement{totals?.count === 1 ? '' : 's'} · ETB {currency.format(totals?.value || 0)}</small>
                   </article>
                 );
               })}
@@ -1267,7 +1267,7 @@ const StockTab = ({ readOnly = false, initialDemoMode = false, lockDemoMode = fa
               <option value="">Select ingredient</option>
               {ingredients.map((item) => (
                 <option key={item._id} value={item._id}>
-                  {item.name} ({item.unit}) ΓÇö {item.quantity} available
+                  {item.name} ({item.unit}) — {item.quantity} available
                 </option>
               ))}
             </select>

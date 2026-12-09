@@ -1,4 +1,4 @@
-﻿import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { toast } from 'react-toastify';
 import { taxService } from '../../../services/api';
 import {
@@ -258,7 +258,7 @@ const TaxTab = ({ readOnly = false, demoMode = false }) => {
 
       {taxSummary && (
         <div className="expense-breakdown">
-          <h3>Tax summary ΓÇö {taxSummary.period?.periodKey || selectedPeriod}</h3>
+          <h3>Tax summary — {taxSummary.period?.periodKey || selectedPeriod}</h3>
           <div className="breakdown-list">
             <div className="breakdown-item">
               <div className="breakdown-header">

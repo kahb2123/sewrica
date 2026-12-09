@@ -1,4 +1,4 @@
-﻿// src/pages/admin/AdminDashboard.jsx
+// src/pages/admin/AdminDashboard.jsx
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -94,32 +94,32 @@ const AdminDashboard = () => {
 
   // Check if user is admin - FIXED
   useEffect(() => {
-    console.log('≡ƒöÉ AdminDashboard - Checking user:', user);
-    console.log('≡ƒöÉ AdminDashboard - isAuthenticated:', isAuthenticated);
+    console.log('🔐 AdminDashboard - Checking user:', user);
+    console.log('🔐 AdminDashboard - isAuthenticated:', isAuthenticated);
     
     // Wait for auth to initialize
     if (!isAuthenticated) {
-      console.log('Γ¥î Not authenticated, redirecting to login');
+      console.log('❌ Not authenticated, redirecting to login');
       navigate('/login');
       return;
     }
     
     // Check if user exists and is admin
     if (!user) {
-      console.log('Γ¥î No user data, redirecting to login');
+      console.log('❌ No user data, redirecting to login');
       navigate('/login');
       return;
     }
     
     // Check if user has admin dashboard access
     if (!hasAdminDashboardAccess) {
-      console.log('Γ¥î User cannot access admin dashboard. Role:', user.role);
+      console.log('❌ User cannot access admin dashboard. Role:', user.role);
       toast.error('Admin access required');
       navigate('/');
       return;
     }
     
-    console.log('Γ£à Admin access granted');
+    console.log('✅ Admin access granted');
     if (isTvMode) {
       setLoading(false);
       return;
@@ -149,12 +149,12 @@ const AdminDashboard = () => {
   const fetchDashboardStats = async () => {
     try {
       setLoading(true);
-      console.log('≡ƒöì Fetching stats from API...');
+      console.log('🔍 Fetching stats from API...');
       const data = await adminService.getStats();
-      console.log('Γ£à Stats received from API:', data);
+      console.log('✅ Stats received from API:', data);
       setStats(data);
     } catch (error) {
-      console.error('Γ¥î API Error:', error);
+      console.error('❌ API Error:', error);
       
       // Only show warning in development
       if (import.meta.env.DEV) {
@@ -233,7 +233,7 @@ const renderContent = () => {
           className="mobile-menu-toggle"
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
         >
-          {mobileMenuOpen ? 'Γ£ò' : 'Γÿ░'}
+          {mobileMenuOpen ? '✕' : '☰'}
         </button>
       )}
 

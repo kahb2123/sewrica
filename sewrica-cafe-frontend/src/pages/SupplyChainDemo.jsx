@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import StockTab from './admin/tabs/StockTab';
 
 const SupplyChainDemo = () => (

@@ -1,4 +1,4 @@
-﻿// src/pages/admin/tabs/MaterialTab.jsx
+// src/pages/admin/tabs/MaterialTab.jsx
 import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../../../context/AuthContext';
 import { useLanguage } from '../../../context/useLanguage';
@@ -298,7 +298,7 @@ const MaterialTab = ({ readOnly = false }) => {
             onClick={() => setActiveSubTab('manage')}
             type="button"
           >
-            ≡ƒôª {t('Manage Materials')}
+            📦 {t('Manage Materials')}
           </button>
         )}
         <button
@@ -306,7 +306,7 @@ const MaterialTab = ({ readOnly = false }) => {
           onClick={() => { setActiveSubTab('display'); fetchMaterialRequests(); }}
           type="button"
         >
-          ≡ƒôï {t('Material Display')}
+          📋 {t('Material Display')}
         </button>
         {!readOnly && (
           <button
@@ -314,7 +314,7 @@ const MaterialTab = ({ readOnly = false }) => {
             onClick={() => { setActiveSubTab('report'); fetchMaterialReport(); }}
             type="button"
           >
-            ≡ƒôè {t('Material Report')}
+            📊 {t('Material Report')}
           </button>
         )}
       </div>
@@ -323,7 +323,7 @@ const MaterialTab = ({ readOnly = false }) => {
         <form className="menu-search" onSubmit={handleSearch} role="search">
           <label htmlFor="material-search-input">{t('Search materials')}</label>
           <div className="search-input-wrap">
-            <span className="search-icon" aria-hidden="true">Γîò</span>
+            <span className="search-icon" aria-hidden="true">⌕</span>
             <input
               id="material-search-input"
               type="search"
@@ -338,7 +338,7 @@ const MaterialTab = ({ readOnly = false }) => {
                 onClick={() => { setSearchTerm(''); setActiveSearch(''); }}
                 aria-label={t('Clear search')}
               >
-                ├ù
+                ×
               </button>
             )}
           </div>
@@ -462,13 +462,13 @@ const MaterialTab = ({ readOnly = false }) => {
               </p>
             </div>
             <button className="btn-refresh" onClick={fetchMaterialRequests} type="button">
-              Γå╗ {t('Refresh')}
+              ↻ {t('Refresh')}
             </button>
           </div>
 
           {materialRequests.length === 0 ? (
             <div className="empty-state">
-              <div className="empty-icon">≡ƒô¡</div>
+              <div className="empty-icon">📭</div>
               <h3>          {t('No Material Requests')}</h3>
               <p>{t('Delivery staff material requests will appear here.')}</p>
             </div>
@@ -507,7 +507,7 @@ const MaterialTab = ({ readOnly = false }) => {
                             onClick={() => fulfillRequest(r._id)}
                             disabled={submittingRequest === r._id}
                           >
-                            {submittingRequest === r._id ? t('FulfillingΓÇª') : t('Fulfill')}
+                            {submittingRequest === r._id ? t('Fulfilling…') : t('Fulfill')}
                           </button>
                           )}
                           {r.status === 'fulfilled' && (
@@ -516,7 +516,7 @@ const MaterialTab = ({ readOnly = false }) => {
                             onClick={() => returnRequest(r._id)}
                             disabled={submittingRequest === r._id}
                           >
-                            {submittingRequest === r._id ? t('ReturningΓÇª') : t('Complete')}
+                            {submittingRequest === r._id ? t('Returning…') : t('Complete')}
                           </button>
                           )}
                         </td>
@@ -541,7 +541,7 @@ const MaterialTab = ({ readOnly = false }) => {
               </p>
             </div>
             <button className="btn-refresh" onClick={fetchMaterialReport} type="button">
-              Γå╗ {t('Refresh')}
+              ↻ {t('Refresh')}
             </button>
           </div>
 
@@ -552,7 +552,7 @@ const MaterialTab = ({ readOnly = false }) => {
             </div>
           ) : materialReport.length === 0 ? (
             <div className="empty-state">
-              <div className="empty-icon">≡ƒôè</div>
+              <div className="empty-icon">📊</div>
               <h3>{t('No Material Usage Yet')}</h3>
               <p>{t('Delivery staff material requests will appear in this report.')}</p>
             </div>
@@ -591,7 +591,7 @@ const MaterialTab = ({ readOnly = false }) => {
 
       {!materials.length && activeSubTab === 'manage' ? (
         <div className="empty-state">
-          <div className="empty-icon">≡ƒôª</div>
+          <div className="empty-icon">📦</div>
           <h3>{t('No Materials Yet')}</h3>
           <p>{t('Add your first delivery material.')}</p>
           <PermissionGate permission={PERMISSIONS.MATERIALS_MANAGE} fallback={null}>
@@ -602,7 +602,7 @@ const MaterialTab = ({ readOnly = false }) => {
         </div>
       ) : activeSubTab === 'manage' && !filteredMaterials.length ? (
         <div className="empty-state search-empty-state">
-          <div className="empty-icon">Γîò</div>
+          <div className="empty-icon">⌕</div>
           <h3>{t('No matching materials')}</h3>
           <p>{t('Try a different name, description, or category.')}</p>
           <button className="btn-secondary" onClick={() => { setSearchTerm(''); setActiveSearch(''); }}>
@@ -632,7 +632,7 @@ const MaterialTab = ({ readOnly = false }) => {
                   {material.description ? (
                     <span className="material-description-small">{material.description}</span>
                   ) : (
-                    <span className="text-muted">ΓÇö</span>
+                    <span className="text-muted">—</span>
                   )}
                 </td>
                 <td>

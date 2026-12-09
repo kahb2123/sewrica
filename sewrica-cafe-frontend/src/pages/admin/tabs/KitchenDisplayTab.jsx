@@ -1,4 +1,4 @@
-﻿// src/pages/admin/tabs/KitchenDisplayTab.jsx
+// src/pages/admin/tabs/KitchenDisplayTab.jsx
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { toast } from 'react-toastify';
@@ -37,10 +37,10 @@ const ADMIN_PATH_TO_READY = {
 };
 
 const STATUS_LABELS = {
-  pending: ['ΓÅ│', 'Pending'],
-  confirmed: ['≡ƒôï', 'Confirmed'],
-  preparing: ['≡ƒöÑ', 'Preparing'],
-  cooking: ['≡ƒöÑ', 'Cooking']
+  pending: ['⏳', 'Pending'],
+  confirmed: ['📋', 'Confirmed'],
+  preparing: ['🔥', 'Preparing'],
+  cooking: ['🔥', 'Cooking']
 };
 
 const statusLabel = (status, t) => {
@@ -412,17 +412,17 @@ const KitchenDisplayTab = ({ readOnly = false, tvMode = false }) => {
           onClick={assignmentSoundEnabled ? disableAssignmentSound : enableAssignmentSound}
           aria-pressed={assignmentSoundEnabled}
         >
-          {assignmentSoundEnabled ? `≡ƒöè ${t('Sound on')}` : `≡ƒöç ${t('Enable sound')}`}
+          {assignmentSoundEnabled ? `🔊 ${t('Sound on')}` : `🔇 ${t('Enable sound')}`}
         </button>
       )}
       <div className="kds-header">
         <div>
-          <h1 className="kds-title">≡ƒì│ {t('Kitchen Display System')}</h1>
+          <h1 className="kds-title">🍳 {t('Kitchen Display System')}</h1>
           <p className="kds-subtitle">{t('Manage orders and assign chefs to cooking tasks')}</p>
         </div>
         <div className="kds-header-actions">
           <span className={`kds-connection ${connected ? 'online' : 'offline'}`}>
-            {connected ? `ΓùÅ ${t('Live')}` : `Γùï ${t('Reconnecting')}`}
+            {connected ? `● ${t('Live')}` : `○ ${t('Reconnecting')}`}
           </span>
           {!tvMode && (
             <>
@@ -431,9 +431,9 @@ const KitchenDisplayTab = ({ readOnly = false, tvMode = false }) => {
                 type="button"
                 onClick={openTvMode}
               >
-                ≡ƒô║ {t('Open TV mode')}
+                📺 {t('Open TV mode')}
               </button>
-              <button className="kds-refresh" onClick={() => loadOrders(false)}>≡ƒöä {t('Refresh')}</button>
+              <button className="kds-refresh" onClick={() => loadOrders(false)}>🔄 {t('Refresh')}</button>
             </>
           )}
         </div>
@@ -441,27 +441,27 @@ const KitchenDisplayTab = ({ readOnly = false, tvMode = false }) => {
 
       <div className="kds-stats">
         <div className="kds-stat-card">
-          <span className="kds-stat-icon">≡ƒôª</span>
+          <span className="kds-stat-icon">📦</span>
           <span className="kds-stat-label">{t('In Queue')}</span>
           <span className="kds-stat-value">{visibleOrders.length}</span>
         </div>
         <div className="kds-stat-card pending">
-          <span className="kds-stat-icon">ΓÅ│</span>
+          <span className="kds-stat-icon">⏳</span>
           <span className="kds-stat-label">{t('Pending')}</span>
           <span className="kds-stat-value">{visibleOrders.filter((o) => o.status === 'pending').length}</span>
         </div>
         <div className="kds-stat-card cooking">
-          <span className="kds-stat-icon">≡ƒöÑ</span>
+          <span className="kds-stat-icon">🔥</span>
           <span className="kds-stat-label">{t('Cooking')}</span>
           <span className="kds-stat-value">{visibleOrders.filter((o) => o.status === 'preparing' || o.status === 'cooking').length}</span>
         </div>
         <div className="kds-stat-card unassigned">
-          <span className="kds-stat-icon">≡ƒºæΓÇì≡ƒì│</span>
+          <span className="kds-stat-icon">🧑‍🍳</span>
           <span className="kds-stat-label">{t('No Chef')}</span>
           <span className="kds-stat-value">{unassignedCount}</span>
         </div>
         <div className="kds-stat-card urgent">
-          <span className="kds-stat-icon">ΓÅ░</span>
+          <span className="kds-stat-icon">⏰</span>
           <span className="kds-stat-label">{t('Over')} {URGENT_AFTER_MINUTES}{t('m')}</span>
           <span className="kds-stat-value">{urgentCount}</span>
         </div>
@@ -496,7 +496,7 @@ const KitchenDisplayTab = ({ readOnly = false, tvMode = false }) => {
         <div className="kds-board">
           {queue.length === 0 ? (
             <div className="kds-empty">
-              <p>≡ƒÄë {t('No orders in kitchen! Everything is caught up!')}</p>
+              <p>🎉 {t('No orders in kitchen! Everything is caught up!')}</p>
             </div>
           ) : (
             <>
@@ -530,7 +530,7 @@ const KitchenDisplayTab = ({ readOnly = false, tvMode = false }) => {
                     <ul className="kds-col-items" data-label={t('Items')}>
                       {(order.items || []).map((item, index) => (
                         <li key={item.menuItem?._id || item.menuItem || index} className="kds-item">
-                          <span className="kds-item-qty">{item.quantity}├ù</span>
+                          <span className="kds-item-qty">{item.quantity}×</span>
                           <span className="kds-item-name">
                             {language === 'am' ? item.menuItem?.nameAm || item.name : item.name}
                           </span>
@@ -554,7 +554,7 @@ const KitchenDisplayTab = ({ readOnly = false, tvMode = false }) => {
                     <div className="kds-col-chef" data-label={t('Chef')}>
                       {readOnly ? (
                         <span className="kds-chef-name">
-                          {order.assignedChef ? order.assignedChef.name : 'ΓÇö'}
+                          {order.assignedChef ? order.assignedChef.name : '—'}
                         </span>
                       ) : (
                         <select
@@ -579,7 +579,7 @@ const KitchenDisplayTab = ({ readOnly = false, tvMode = false }) => {
                           {[
                             order.assignedWaiter?.name && `${t('Waiter')}: ${order.assignedWaiter.name}`,
                             order.assignedDelivery?.name && `${t('Delivery')}: ${order.assignedDelivery.name}`
-                          ].filter(Boolean).join(' / ') || 'ΓÇö'}
+                          ].filter(Boolean).join(' / ') || '—'}
                         </span>
                       ) : (
                         <div>
@@ -593,7 +593,7 @@ const KitchenDisplayTab = ({ readOnly = false, tvMode = false }) => {
                                 Boolean(order.assignedDelivery) && !order.assignedWaiter
                               )}
                             >
-                              <option value="">≡ƒæñ {t('No waiter assigned')}</option>
+                              <option value="">👤 {t('No waiter assigned')}</option>
                               {waiters.map((waiter) => (
                                 <option key={waiter._id} value={waiter._id}>
                                   {waiter.name}
@@ -605,7 +605,7 @@ const KitchenDisplayTab = ({ readOnly = false, tvMode = false }) => {
                               {[
                                 order.assignedWaiter?.name && `${t('Waiter')}: ${order.assignedWaiter.name}`,
                                 order.assignedDelivery?.name && `${t('Delivery')}: ${order.assignedDelivery.name}`
-                              ].filter(Boolean).join(' / ') || 'ΓÇö'}
+                              ].filter(Boolean).join(' / ') || '—'}
                             </span>
                           )}
                           {canAssignStaff && (
@@ -640,8 +640,8 @@ const KitchenDisplayTab = ({ readOnly = false, tvMode = false }) => {
                             aria-label={`${t('Mark order ready')} #${getOrderNumberLabel(order.orderNumber)}`}
                           >
                             {isBusy
-                              ? `ΓÅ│ ${t('SavingΓÇª')}`
-                              : `Γ£à ${t(userRole === 'admin' ? 'Complete & Mark Paid' : 'Complete')}`}
+                              ? `⏳ ${t('Saving…')}`
+                              : `✅ ${t(userRole === 'admin' ? 'Complete & Mark Paid' : 'Complete')}`}
                           </button>
                           {canCancelOrder && ['pending', 'confirmed', 'preparing', 'cooking'].includes(order.status) && (
                             <button
@@ -654,7 +654,7 @@ const KitchenDisplayTab = ({ readOnly = false, tvMode = false }) => {
                               disabled={isBusy}
                               aria-label={`${t('Cancel order')} #${getOrderNumberLabel(order.orderNumber)}`}
                             >
-                              Γ¥î {t('Cancel order')}
+                              ❌ {t('Cancel order')}
                             </button>
                           )}
                         </div>

@@ -1,4 +1,4 @@
-﻿// src/pages/admin/components/modals/RejectOrderModal.jsx
+// src/pages/admin/components/modals/RejectOrderModal.jsx
 import React from 'react';
 import './Modals.css';
 

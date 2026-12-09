@@ -1,4 +1,4 @@
-﻿import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { toast } from 'react-toastify';
 import { useLanguage } from '../../../context/useLanguage';
 import { expenseService } from '../../../services/api';
@@ -344,7 +344,7 @@ const ExpenseTab = ({ readOnly = false, demoMode = false }) => {
                 <td className="expense-amount">ETB {CURRENCY.format(expense.amount)}</td>
                 <td>{t(expense.paymentMethod?.replace('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase()))}</td>
                 <td>{expense.supplier || '-'}</td>
-                <td><span className={`expense-status ${expense.approved ? 'approved' : 'pending'}`}>{expense.approved ? `Γ£ô ${t('Approved')}` : `ΓÅ│ ${t('Pending')}`}</span></td>
+                <td><span className={`expense-status ${expense.approved ? 'approved' : 'pending'}`}>{expense.approved ? `✓ ${t('Approved')}` : `⏳ ${t('Pending')}`}</span></td>
                 {!readOnly && <td>
                   <div className="expense-actions">
                     {!expense.approved && (
@@ -378,7 +378,7 @@ const ExpenseTab = ({ readOnly = false, demoMode = false }) => {
               <div key={row._id} className="breakdown-item">
                 <div className="breakdown-header">
                   <span className="breakdown-name">{t(CATEGORY_LABELS[row._id] || row._id)}</span>
-                  <span className="breakdown-stats"><strong>{row.count}</strong> {t('entries')} ┬╖ ETB {CURRENCY.format(row.total)}</span>
+                  <span className="breakdown-stats"><strong>{row.count}</strong> {t('entries')} · ETB {CURRENCY.format(row.total)}</span>
                 </div>
               </div>
             ))}
@@ -394,7 +394,7 @@ const ExpenseTab = ({ readOnly = false, demoMode = false }) => {
               <div key={row._id} className="breakdown-item">
                 <div className="breakdown-header">
                   <span className="breakdown-name">{t(row._id.replace('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase()))}</span>
-                  <span className="breakdown-stats"><strong>{row.count}</strong> {t('entries')} ┬╖ ETB {CURRENCY.format(row.total)}</span>
+                  <span className="breakdown-stats"><strong>{row.count}</strong> {t('entries')} · ETB {CURRENCY.format(row.total)}</span>
                 </div>
               </div>
             ))}

@@ -1,4 +1,4 @@
-﻿import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-toastify';
 import { useAuth } from '../../../context/AuthContext';
 import {
@@ -461,7 +461,7 @@ const RecipeTab = ({ readOnly = false, demoMode = false }) => {
                   >
                     <option value="">
                       {uoms.length === 0
-                        ? 'No units available ΓÇö select an ingredient to add its unit'
+                        ? 'No units available — select an ingredient to add its unit'
                         : 'Select unit'}
                     </option>
                     {uoms.map(unit => (
@@ -549,8 +549,8 @@ const RecipeTab = ({ readOnly = false, demoMode = false }) => {
                           ? 'Check units'
                           : `ETB ${currency.format(latest ? latest.totalRecipeCost : 0)}`}
                       </td>
-                      <td>{hasCostingIssues ? 'ΓÇö' : `${latest ? latest.foodCostPercent : 0}%`}</td>
-                      <td>{hasCostingIssues ? 'ΓÇö' : `${latest ? latest.grossProfitMarginPercent : 0}%`}</td>
+                      <td>{hasCostingIssues ? '—' : `${latest ? latest.foodCostPercent : 0}%`}</td>
+                      <td>{hasCostingIssues ? '—' : `${latest ? latest.grossProfitMarginPercent : 0}%`}</td>
                       <td>
                         <span className={recipe.isActive ? 'stock-active' : 'stock-archived'}>
                           {recipe.isActive ? 'Active' : 'Archived'}

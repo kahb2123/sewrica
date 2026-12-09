@@ -1,4 +1,4 @@
-﻿// src/pages/admin/tabs/OverviewTab.jsx
+// src/pages/admin/tabs/OverviewTab.jsx
 import React, { useMemo, useState, useEffect } from 'react';
 import {
   Bar,
@@ -85,13 +85,13 @@ const OverviewTab = ({ stats, onRefresh }) => {
   ).filter(item => Number(item.revenue) > 0), [stats?.topMenuItems]);
   const formatCurrency = value => `${Number(value || 0).toLocaleString()} ETB`;
   const overviewMetrics = [
-    { label: t('Total Orders'), value: Number(stats?.totalOrders) || 0, icon: '≡ƒº╛' },
-    { label: t('Total Revenue'), value: formatCurrency(stats?.totalRevenue), icon: '≡ƒÆ░' },
-    { label: t('Pending Orders'), value: Number(stats?.pendingOrders) || 0, icon: 'ΓÅ│' },
-    { label: t('Menu Items'), value: Number(stats?.totalMenuItems) || 0, icon: '≡ƒì╜∩╕Å' },
-    { label: t('Total Users'), value: Number(stats?.totalUsers) || 0, icon: '≡ƒæÑ' },
-    { label: t("Today's Orders"), value: Number(stats?.todayOrders) || 0, icon: '≡ƒôà' },
-    { label: t("Today's Revenue"), value: formatCurrency(stats?.todayRevenue), icon: '≡ƒôê' }
+    { label: t('Total Orders'), value: Number(stats?.totalOrders) || 0, icon: '🧾' },
+    { label: t('Total Revenue'), value: formatCurrency(stats?.totalRevenue), icon: '💰' },
+    { label: t('Pending Orders'), value: Number(stats?.pendingOrders) || 0, icon: '⏳' },
+    { label: t('Menu Items'), value: Number(stats?.totalMenuItems) || 0, icon: '🍽️' },
+    { label: t('Total Users'), value: Number(stats?.totalUsers) || 0, icon: '👥' },
+    { label: t("Today's Orders"), value: Number(stats?.todayOrders) || 0, icon: '📅' },
+    { label: t("Today's Revenue"), value: formatCurrency(stats?.todayRevenue), icon: '📈' }
   ];
 
   return (
@@ -99,7 +99,7 @@ const OverviewTab = ({ stats, onRefresh }) => {
       <div className="tab-header">
         <h1 className="page-title">{t('Dashboard Overview')}</h1>
         <button className="btn-refresh" onClick={onRefresh} title={t('Refresh Data')}>
-          ≡ƒöä {t('Refresh')}
+          🔄 {t('Refresh')}
         </button>
       </div>
 

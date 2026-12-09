@@ -1,4 +1,4 @@
-﻿// src/pages/admin/components/Sidebar.jsx
+// src/pages/admin/components/Sidebar.jsx
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
@@ -19,18 +19,18 @@ const Sidebar = ({
   const { t } = useLanguage();
 
   const menuItems = [
-    { id: 'overview', icon: '≡ƒôè', label: 'Overview', page: 'adminDashboard' },
-    { id: 'orders', icon: '≡ƒôª', label: 'Orders', page: 'adminOrders' },
-    { id: 'kitchen', icon: '≡ƒì│', label: 'Kitchen Display', page: 'staffOrdersCooking' },
-    { id: 'staff', icon: '≡ƒæ¿ΓÇì≡ƒì│', label: 'Staff', page: 'adminStaff' },
-    { id: 'menu', icon: '≡ƒì╜∩╕Å', label: 'Menu Items', page: 'adminMenu' },
-    { id: 'materials', icon: '≡ƒôª', label: 'Materials', page: 'adminMaterials' },
-    { id: 'stock', icon: '≡ƒöä', label: 'Inventory & Finance', page: 'adminIngredients' },
-    { id: 'reports', icon: '≡ƒôê', label: 'Reports', page: 'adminReports' },
-    { id: 'users', icon: '≡ƒæÑ', label: 'Users', page: 'adminUsers' },
-    { id: 'lottery', icon: '≡ƒÄ▓', label: 'Lottery' },
-    { id: 'giveaway', icon: '≡ƒÄü', label: 'Giveaway' },
-    { id: 'permissions', icon: '≡ƒöÉ', label: 'Permissions' }
+    { id: 'overview', icon: '📊', label: 'Overview', page: 'adminDashboard' },
+    { id: 'orders', icon: '📦', label: 'Orders', page: 'adminOrders' },
+    { id: 'kitchen', icon: '🍳', label: 'Kitchen Display', page: 'staffOrdersCooking' },
+    { id: 'staff', icon: '👨‍🍳', label: 'Staff', page: 'adminStaff' },
+    { id: 'menu', icon: '🍽️', label: 'Menu Items', page: 'adminMenu' },
+    { id: 'materials', icon: '📦', label: 'Materials', page: 'adminMaterials' },
+    { id: 'stock', icon: '🔄', label: 'Inventory & Finance', page: 'adminIngredients' },
+    { id: 'reports', icon: '📈', label: 'Reports', page: 'adminReports' },
+    { id: 'users', icon: '👥', label: 'Users', page: 'adminUsers' },
+    { id: 'lottery', icon: '🎲', label: 'Lottery' },
+    { id: 'giveaway', icon: '🎁', label: 'Giveaway' },
+    { id: 'permissions', icon: '🔐', label: 'Permissions' }
   ];
 
   const visibleMenuItems = menuItems.filter(item => {
@@ -58,7 +58,7 @@ const Sidebar = ({
             aria-expanded={!collapsed}
             title={t(collapsed ? 'Expand sidebar' : 'Collapse sidebar')}
           >
-            {collapsed ? 'ΓÇ║' : 'ΓÇ╣'}
+            {collapsed ? '›' : '‹'}
           </button>
         </div>
         
@@ -87,7 +87,7 @@ const Sidebar = ({
             aria-label={t('Back to Site')}
             title={collapsed ? t('Back to Site') : undefined}
           >
-            <span aria-hidden="true">ΓåÉ</span>
+            <span aria-hidden="true">←</span>
             <span className="sidebar-logout-label">{t('Back to Site')}</span>
           </button>
         </div>

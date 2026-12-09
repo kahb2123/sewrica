@@ -1,4 +1,4 @@
-﻿// src/pages/admin/tabs/ReportsTab.jsx
+// src/pages/admin/tabs/ReportsTab.jsx
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer,
@@ -213,16 +213,16 @@ const ReportsTab = () => {
         const csvRows = [
           ['Material', 'Category', 'Quantity', 'Unit Price (ETB)', 'Total (ETB)', 'Delivery Staff', 'Role', 'Order Number', 'Requested At', 'Status'],
           ...materialUsage.map((row) => [
-            row.materialName || 'ΓÇö',
-            row.materialCategory || 'ΓÇö',
+            row.materialName || '—',
+            row.materialCategory || '—',
             row.quantity,
             Number(row.unitPrice || 0).toFixed(2),
             (Number(row.unitPrice || 0) * Number(row.quantity || 0)).toFixed(2),
-            row.requestedBy?.name || 'ΓÇö',
-            row.requestedBy?.role || 'ΓÇö',
-            row.orderNumber || 'ΓÇö',
+            row.requestedBy?.name || '—',
+            row.requestedBy?.role || '—',
+            row.orderNumber || '—',
             new Date(row.createdAt).toLocaleString(),
-            row.status || 'ΓÇö',
+            row.status || '—',
           ]),
         ];
         const csvContent = csvRows
@@ -552,10 +552,10 @@ const ReportsTab = () => {
                           <th>#</th>
                           <th>Menu Item</th>
                           <th className="sortable" onClick={() => setItemSort(s => ({ key: 'quantity', dir: s.key === 'quantity' && s.dir === 'asc' ? 'desc' : 'asc' }))}>
-                            Units Sold {itemSort.key === 'quantity' ? (itemSort.dir === 'asc' ? 'Γû▓' : 'Γû╝') : ''}
+                            Units Sold {itemSort.key === 'quantity' ? (itemSort.dir === 'asc' ? '▲' : '▼') : ''}
                           </th>
                           <th className="sortable" onClick={() => setItemSort(s => ({ key: 'revenue', dir: s.key === 'revenue' && s.dir === 'asc' ? 'desc' : 'asc' }))}>
-                            Revenue {itemSort.key === 'revenue' ? (itemSort.dir === 'asc' ? 'Γû▓' : 'Γû╝') : ''}
+                            Revenue {itemSort.key === 'revenue' ? (itemSort.dir === 'asc' ? '▲' : '▼') : ''}
                           </th>
                         </tr>
                       </thead>
@@ -798,7 +798,7 @@ const ReportsTab = () => {
                             <td>{row.totalOrders || 0}</td>
                             <td>{row.unitsSold || 0}</td>
                             {showStaffRevenue && (
-                              <td>{REVENUE_ROLES.includes(row.role) ? formatMoney(row.revenue) : 'ΓÇö'}</td>
+                              <td>{REVENUE_ROLES.includes(row.role) ? formatMoney(row.revenue) : '—'}</td>
                             )}
                             <td>
                               <button
@@ -907,16 +907,16 @@ const ReportsTab = () => {
                       <tbody>
                         {materialUsage.map((row) => (
                           <tr key={row._id}>
-                            <td className="item-name">{row.materialName || 'ΓÇö'}</td>
-                            <td>{row.materialCategory || 'ΓÇö'}</td>
+                            <td className="item-name">{row.materialName || '—'}</td>
+                            <td>{row.materialCategory || '—'}</td>
                             <td className="num-cell">{row.quantity}</td>
                             <td className="num-cell">{formatMoney(row.unitPrice || 0)}</td>
                             <td className="num-cell">
                               {(Number(row.unitPrice || 0) * Number(row.quantity || 0)).toFixed(2)}
                             </td>
-                            <td>{row.requestedBy?.name || 'ΓÇö'}</td>
-                            <td>{row.requestedBy?.role || 'ΓÇö'}</td>
-                            <td>#{row.orderNumber || 'ΓÇö'}</td>
+                            <td>{row.requestedBy?.name || '—'}</td>
+                            <td>{row.requestedBy?.role || '—'}</td>
+                            <td>#{row.orderNumber || '—'}</td>
                             <td>{new Date(row.createdAt).toLocaleString()}</td>
                             <td>
                               <span className={`material-status-${(row.status || 'pending').toLowerCase()}`}>

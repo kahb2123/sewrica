@@ -1,4 +1,4 @@
-﻿import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-toastify';
 import { financialService } from '../../../services/api';
 import { getDemoSupplyChainData, updateDemoSupplyChainData } from '../../../services/supplyChainDemo';
@@ -128,7 +128,7 @@ const FinancialTab = ({ readOnly = false, demoMode = false }) => {
         <div>
           <p className="expense-eyebrow">Financials</p>
           <h1>Profit &amp; Loss</h1>
-          <p>View all financial transactions ΓÇö sales, COGS, expenses, purchases, and payments.</p>
+          <p>View all financial transactions — sales, COGS, expenses, purchases, and payments.</p>
         </div>
         <button className="expense-refresh" onClick={() => loadData(false)} type="button">Refresh</button>
       </div>
@@ -228,7 +228,7 @@ const FinancialTab = ({ readOnly = false, demoMode = false }) => {
               <div key={key} className="breakdown-item">
                 <div className="breakdown-header">
                   <span className="breakdown-name">{label}</span>
-                  <span className="breakdown-stats"><strong>{row.count}</strong> entries ┬╖ ETB {CURRENCY.format(row.total)}</span>
+                  <span className="breakdown-stats"><strong>{row.count}</strong> entries · ETB {CURRENCY.format(row.total)}</span>
                 </div>
               </div>
             );

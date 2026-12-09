@@ -1,4 +1,4 @@
-﻿// src/pages/StaffDashboard.jsx
+// src/pages/StaffDashboard.jsx
 import React, { useState, useEffect, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -287,7 +287,7 @@ const StaffDashboard = () => {
         } catch (summaryError) {
           console.error('Error fetching daily task summary:', summaryError);
           setDailySummary(null);
-          toast.warning(summaryError.message || 'Failed to load todayΓÇÖs completed order totals');
+          toast.warning(summaryError.message || 'Failed to load today’s completed order totals');
         }
       } else {
         setDailySummary(null);
@@ -370,15 +370,15 @@ const StaffDashboard = () => {
     switch(role) {
       case 'cook':
       case 'chef':
-        return '≡ƒæ¿ΓÇì≡ƒì│';
+        return '👨‍🍳';
       case 'delivery':
-        return '≡ƒÜÜ';
+        return '🚚';
       case 'cashier':
-        return '≡ƒÆ░';
+        return '💰';
       case 'waiter':
-        return '≡ƒºæΓÇì≡ƒì╜∩╕Å';
+        return '🧑‍🍽️';
       default:
-        return '≡ƒæñ';
+        return '👤';
     }
   };
 
@@ -422,30 +422,30 @@ const StaffDashboard = () => {
   const getNavTabs = () => {
     const tabs = [];
     if (canReadPage('staffOrderEntry') && !hasRole('cashier')) {
-      tabs.push({ id: 'order-entry', label: t('New Order'), icon: '≡ƒº╛' });
+      tabs.push({ id: 'order-entry', label: t('New Order'), icon: '🧾' });
     }
     if (canReadPage('staffDashboard')) {
-      tabs.push({ id: 'tasks', label: t('My Tasks'), icon: '≡ƒôï' });
+      tabs.push({ id: 'tasks', label: t('My Tasks'), icon: '📋' });
     }
     if (canReadPage('staffOrdersCooking')) {
-      tabs.push({ id: 'kitchen', label: t('Kitchen Display'), icon: '≡ƒì│' });
+      tabs.push({ id: 'kitchen', label: t('Kitchen Display'), icon: '🍳' });
     }
     if (canReadPage('adminIngredients')) {
-      tabs.push({ id: 'stock', label: t('Inventory & Finance'), icon: '≡ƒöä' });
+      tabs.push({ id: 'stock', label: t('Inventory & Finance'), icon: '🔄' });
     }
     if (canReadPage('adminExpenses')) {
-      tabs.push({ id: 'expenses', label: t('Expenses'), icon: '≡ƒÆ╕' });
+      tabs.push({ id: 'expenses', label: t('Expenses'), icon: '💸' });
     }
     if (canReadPage('adminReports')) {
-      tabs.push({ id: 'reports', label: t('Reports'), icon: '≡ƒôê' });
+      tabs.push({ id: 'reports', label: t('Reports'), icon: '📈' });
     }
     if ((canReadPage('adminMaterials') || hasRole('cashier')) && !hasRole('delivery')) {
-      tabs.push({ id: 'materials', label: t('Material Display'), icon: '≡ƒôª' });
+      tabs.push({ id: 'materials', label: t('Material Display'), icon: '📦' });
     }
     if (hasRole('delivery')) {
-      tabs.push({ id: 'materials', label: t('Materials'), icon: '≡ƒôª' });
+      tabs.push({ id: 'materials', label: t('Materials'), icon: '📦' });
     }
-    tabs.push({ id: 'profile', label: t('My Profile'), icon: '≡ƒæñ' });
+    tabs.push({ id: 'profile', label: t('My Profile'), icon: '👤' });
     return tabs;
   };
 
@@ -513,7 +513,7 @@ const StaffDashboard = () => {
         </div>
         <div className="header-right">
           <button className="logout-btn" onClick={logout}>
-            ≡ƒÜ¬ {t('Logout')}
+            🚪 {t('Logout')}
           </button>
         </div>
       </div>}
@@ -544,21 +544,21 @@ const StaffDashboard = () => {
           <>
             <div className="stats-grid">
               <div className="stat-card">
-                <div className="stat-icon">≡ƒôï</div>
+                <div className="stat-icon">📋</div>
                 <div className="stat-details">
                   <h3>{t("Today's Tasks")}</h3>
                   <p className="stat-number">{stats.todayTasks}</p>
                 </div>
               </div>
               <div className="stat-card">
-                <div className="stat-icon">Γ£à</div>
+                <div className="stat-icon">✅</div>
                 <div className="stat-details">
                   <h3>{t('Completed Today')}</h3>
                   <p className="stat-number">{stats.completedToday}</p>
                 </div>
               </div>
               <div className="stat-card">
-                <div className="stat-icon">ΓÅ│</div>
+                <div className="stat-icon">⏳</div>
                 <div className="stat-details">
                   <h3>{t('Pending')}</h3>
                   <p className="stat-number">{stats.pendingTasks}</p>
@@ -567,14 +567,14 @@ const StaffDashboard = () => {
               {(user?.role?.toLowerCase() === 'waiter' || user?.role?.toLowerCase() === 'delivery') && (
                 <>
                   <div className="stat-card">
-                    <div className="stat-icon">≡ƒº╛</div>
+                    <div className="stat-icon">🧾</div>
                     <div className="stat-details">
                       <h3>{t('Completed orders today')}</h3>
                       <p className="stat-number">{dailySummary?.completedOrders || 0}</p>
                     </div>
                   </div>
                   <div className="stat-card">
-                    <div className="stat-icon">≡ƒÆ╡</div>
+                    <div className="stat-icon">💵</div>
                     <div className="stat-details">
                       <h3>{t('Order revenue today')}</h3>
                       <p className="stat-number">ETB {Number(dailySummary?.totalRevenue || 0).toFixed(2)}</p>
@@ -646,7 +646,7 @@ const StaffDashboard = () => {
                         ))
                       ) : (
                         <div className="empty-state">
-                          <div className="empty-icon">≡ƒÄë</div>
+                          <div className="empty-icon">🎉</div>
                           <h3>{t('No Active Tasks')}</h3>
                           <p>{getRoleSpecificMessage()}</p>
                         </div>
@@ -701,7 +701,7 @@ const StaffDashboard = () => {
                         </div>
                       ) : (
                         <div className="empty-state">
-                          <div className="empty-icon">≡ƒô¡</div>
+                          <div className="empty-icon">📭</div>
                           <h3>{t('No Completed Tasks')}</h3>
                           <p>{t('Your completed tasks will appear here')}</p>
                         </div>
@@ -755,7 +755,7 @@ const StaffDashboard = () => {
 
       {!isTvMode && (
         <div className={`connection-status ${connected ? 'connected' : 'disconnected'}`}>
-          {connected ? '≡ƒƒó Connected' : '≡ƒö┤ Reconnecting...'}
+          {connected ? '🟢 Connected' : '🔴 Reconnecting...'}
         </div>
       )}
     </div>

@@ -1,4 +1,4 @@
-﻿// src/pages/SupplyChainDashboard.jsx
+// src/pages/SupplyChainDashboard.jsx
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import StockTab from './admin/tabs/StockTab';
@@ -17,7 +17,7 @@ const SupplyChainDashboard = () => {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
             <h1 style={{ margin: 0 }}>Supply Chain Dashboard</h1>
-            <p style={{ margin: '4px 0 0', opacity: 0.8 }}>{user?.name} ΓÇö Supply Chain</p>
+            <p style={{ margin: '4px 0 0', opacity: 0.8 }}>{user?.name} — Supply Chain</p>
           </div>
           <button onClick={logout} style={{ padding: '8px 16px', background: 'rgba(255,255,255,0.15)', border: '1px solid rgba(255,255,255,0.3)', color: 'white', borderRadius: 6, cursor: 'pointer' }}>
             {t('Logout')}

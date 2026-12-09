@@ -1,4 +1,4 @@
-﻿// src/pages/staff/MaterialMenu.jsx
+// src/pages/staff/MaterialMenu.jsx
 import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/useLanguage';
@@ -167,7 +167,7 @@ const MaterialMenu = () => {
   const groupByOrder = (list) => {
     const groups = new Map();
     list.forEach((r) => {
-      const key = r.orderNumber || 'ΓÇö';
+      const key = r.orderNumber || '—';
       const group = groups.get(key) || [];
       group.push(r);
       groups.set(key, group);
@@ -206,13 +206,13 @@ const MaterialMenu = () => {
             className={`nav-tab ${activeSection === 'menu' ? 'active' : ''}`}
             onClick={() => setActiveSection('menu')}
           >
-            ≡ƒôª {t('Material Menu')}
+            📦 {t('Material Menu')}
           </button>
           <button
             className={`nav-tab ${activeSection === 'history' ? 'active' : ''}`}
             onClick={() => setActiveSection('history')}
           >
-            ≡ƒô£ {t('My Material History')}
+            📜 {t('My Material History')}
           </button>
         </nav>
       </div>
@@ -225,7 +225,7 @@ const MaterialMenu = () => {
               <div className="loading-state">{t('Loading material menu...')}</div>
             ) : materials.length === 0 ? (
               <div className="empty-state">
-                <div className="empty-icon">≡ƒôª</div>
+                <div className="empty-icon">📦</div>
                 <h3>{t('No materials available')}</h3>
                 <p>{t('No active delivery materials at the moment.')}</p>
               </div>
@@ -306,7 +306,7 @@ const MaterialMenu = () => {
                                     disabled={qty <= 0 || requestLoading || isOutOfStock}
                                     aria-label={t('Remove one')}
                                   >
-                                    ΓêÆ
+                                    −
                                   </button>
                                   <span className="qty-value">{qty}</span>
                                   <button
@@ -342,7 +342,7 @@ const MaterialMenu = () => {
                       className="btn-submit"
                       disabled={!totalItems || requestLoading}
                     >
-                      {requestLoading ? t('RecordingΓÇª') : t('Request Materials')}
+                      {requestLoading ? t('Recording…') : t('Request Materials')}
                     </button>
                   </div>
                 </form>
@@ -375,13 +375,13 @@ const MaterialMenu = () => {
               </select>
             </div>
             <button className="btn-refresh" onClick={loadRequests}>
-              Γå╗
+              ↻
             </button>
           </div>
 
             {requests.length === 0 ? (
               <div className="empty-state">
-                <div className="empty-icon">≡ƒô¡</div>
+                <div className="empty-icon">📭</div>
                 <h3>{t('No material requests yet')}</h3>
                 <p>{t('Your material requests will appear here.')}</p>
               </div>

@@ -1,4 +1,4 @@
-﻿const clone = (value) => JSON.parse(JSON.stringify(value));
+const clone = (value) => JSON.parse(JSON.stringify(value));
 
 const daysAgo = (days) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
 const dateOnly = (value) => value.slice(0, 10);

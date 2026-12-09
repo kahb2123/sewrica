@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useStripe, useElements, CardElement } from '@stripe/react-stripe-js';
 import { 
@@ -65,17 +65,17 @@ const Cart = () => {
 
   const getCategoryEmoji = (category) => {
     const emojis = {
-      'burgers': '≡ƒìö',
-      'sandwiches': '≡ƒÑ¬',
-      'pizza': '≡ƒìò',
-      'wraps': '≡ƒî»',
-      'traditional': '≡ƒì¢',
-      'fastfood': '≡ƒìƒ',
-      'beverages': 'Γÿò',
-      'desserts': '≡ƒì░',
-      'fetira': '≡ƒÑÖ'
+      'burgers': '🍔',
+      'sandwiches': '🥪',
+      'pizza': '🍕',
+      'wraps': '🌯',
+      'traditional': '🍛',
+      'fastfood': '🍟',
+      'beverages': '☕',
+      'desserts': '🍰',
+      'fetira': '🥙'
     };
-    return emojis[category] || '≡ƒì╜∩╕Å';
+    return emojis[category] || '🍽️';
   };
 
   useEffect(() => {
@@ -538,7 +538,7 @@ const Cart = () => {
                 
                 <div className="delivery-note">
                   <FaRegClock className="note-icon" />
-                  <p>{t('Free delivery ΓÇó Estimated time: 30-45 minutes')}</p>
+                  <p>{t('Free delivery • Estimated time: 30-45 minutes')}</p>
                 </div>
               </div>
             </div>
@@ -870,7 +870,7 @@ const Cart = () => {
                       )}
 
                       <p className="secure-note">
-                        ≡ƒöÆ {t('Your payment information is secure and encrypted by Stripe')}
+                        🔒 {t('Your payment information is secure and encrypted by Stripe')}
                       </p>
                     </div>
                   )}
@@ -925,7 +925,7 @@ const Cart = () => {
                   </button>
                   
                   <p className="secure-checkout-note">
-                    <FaCheckCircle /> {t('Secure checkout ΓÇó Free delivery ΓÇó Easy returns')}
+                    <FaCheckCircle /> {t('Secure checkout • Free delivery • Easy returns')}
                   </p>
                 </div>
               </div>

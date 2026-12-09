@@ -1,4 +1,4 @@
-﻿// src/App.jsx
+// src/App.jsx
 import React, { useLayoutEffect } from 'react';
 import { Routes, Route, useLocation } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
@@ -92,7 +92,7 @@ function App() {
                 
                 <Route path="/admin/*" element={
                   <PrivateRoute adminOnly>
-                    <Admin /> {/* ΓåÉ Updated: Use Admin component */}
+                    <Admin /> {/* ← Updated: Use Admin component */}
                   </PrivateRoute>
                 } />
                 

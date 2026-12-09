@@ -1,4 +1,4 @@
-﻿/* Menu.css - Complete Updated Version */
+/* Menu.css - Complete Updated Version */
 
 /* Base Styles */
 :root {
@@ -67,7 +67,7 @@
 }
 
 .menu-hero::before {
-  content: '≡ƒì╜∩╕Å';
+  content: '🍽️';
   position: absolute;
   font-size: 120px;
   opacity: 0.1;
@@ -85,7 +85,7 @@
 }
 
 .menu-hero::after {
-  content: '≡ƒÑÿ';
+  content: '🥘';
   position: absolute;
   font-size: 100px;
   opacity: 0.1;
