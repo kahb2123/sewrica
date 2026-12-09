@@ -1,4 +1,4 @@
-// src/pages/admin/tabs/MenuTab.jsx
+﻿// src/pages/admin/tabs/MenuTab.jsx
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext'; // Import useAuth
@@ -22,6 +22,7 @@ const MenuTab = () => {
   const [loading, setLoading] = useState(true);
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState('');
+  const [imageErrors, setImageErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeSearch, setActiveSearch] = useState('');
@@ -43,9 +44,9 @@ const MenuTab = () => {
   const fetchMenuItems = useCallback(async () => {
     try {
       setLoading(true);
-      console.log('📦 Fetching menu items...');
+      console.log('≡ƒôª Fetching menu items...');
       const response = await menuService.getAllItems();
-      console.log('📦 Menu items response:', response);
+      console.log('≡ƒôª Menu items response:', response);
       
       let items = [];
       if (response && response.success && response.data) {
@@ -88,29 +89,29 @@ const MenuTab = () => {
 
   // Check authentication using auth context
   useEffect(() => {
-    console.log('🔐 MenuTab - isAuthenticated:', isAuthenticated);
-    console.log('🔐 MenuTab - User:', user);
-    console.log('🔐 MenuTab - Auth loading:', authLoading);
+    console.log('≡ƒöÉ MenuTab - isAuthenticated:', isAuthenticated);
+    console.log('≡ƒöÉ MenuTab - User:', user);
+    console.log('≡ƒöÉ MenuTab - Auth loading:', authLoading);
     
     if (authLoading) {
       return; // Wait for auth to initialize
     }
     
     if (!isAuthenticated) {
-      console.log('❌ Not authenticated, redirecting to login');
+      console.log('Γ¥î Not authenticated, redirecting to login');
       toast.error(t('Please login first'));
       navigate('/login');
       return;
     }
 
     if (!user || user.role !== 'admin') {
-      console.log('❌ Not admin, role:', user?.role);
+      console.log('Γ¥î Not admin, role:', user?.role);
       toast.error(t('Admin access required'));
       navigate('/');
       return;
     }
 
-    console.log('✅ Admin access granted for MenuTab');
+    console.log('Γ£à Admin access granted for MenuTab');
     fetchMenuItems();
     fetchCategories();
   }, [isAuthenticated, user, authLoading, navigate, t, fetchMenuItems, fetchCategories]);
@@ -277,19 +278,19 @@ const MenuTab = () => {
 
   const getEmojiForCategory = (category) => {
     const emojis = {
-      'burgers': '🍔',
-      'sandwiches': '🥪',
-      'pizza': '🍕',
-      'wraps': '🌯',
-      'traditional': '🍛',
-      'fastfood': '🍟',
-      'beverages': '☕',
-      'soft-drinks': '🥤',
-      'hot-drinks': '☕',
-      'desserts': '🍰',
-      'fetira': '🥙'
+      'burgers': '≡ƒìö',
+      'sandwiches': '≡ƒÑ¬',
+      'pizza': '≡ƒìò',
+      'wraps': '≡ƒî»',
+      'traditional': '≡ƒì¢',
+      'fastfood': '≡ƒìƒ',
+      'beverages': 'Γÿò',
+      'soft-drinks': '≡ƒÑñ',
+      'hot-drinks': 'Γÿò',
+      'desserts': '≡ƒì░',
+      'fetira': '≡ƒÑÖ'
     };
-    return emojis[category] || '🍽️';
+    return emojis[category] || '≡ƒì╜∩╕Å';
   };
 
   const filteredMenuItems = menuItems.filter(item => {
@@ -358,7 +359,7 @@ const MenuTab = () => {
         <form className="menu-search" onSubmit={handleSearch} role="search">
           <label htmlFor="menu-search-input">{t('Search menu')}</label>
           <div className="search-input-wrap">
-            <span className="search-icon" aria-hidden="true">⌕</span>
+            <span className="search-icon" aria-hidden="true">Γîò</span>
             <input
               id="menu-search-input"
               type="search"
@@ -376,7 +377,7 @@ const MenuTab = () => {
                 }}
                 aria-label={t('Clear search')}
               >
-                ×
+                ├ù
               </button>
             )}
           </div>
@@ -404,12 +405,12 @@ const MenuTab = () => {
               </div>
               
               <div className="form-group">
-                <label>ስም (አማርኛ)</label>
+                <label>ßê╡ßê¥ (ßèáßê¢ßê¡ßè¢)</label>
                 <input
                   type="text"
                   value={formData.nameAm}
                   onChange={(e) => setFormData({...formData, nameAm: e.target.value})}
-                  placeholder="ለምሳሌ፡ በርገር አይብ (አማራጭ)"
+                  placeholder="ßêêßê¥ßê│ßêîßìí ßëáßê¡ßîêßê¡ ßèáßï¡ßëÑ (ßèáßê¢ßê½ßî¡)"
                 />
               </div>
 
@@ -425,12 +426,12 @@ const MenuTab = () => {
               </div>
 
               <div className="form-group">
-                <label>ሙሉ መግለጫ (አማርኛ)</label>
+                <label>ßêÖßêë ßêÿßîìßêêßî½ (ßèáßê¢ßê¡ßè¢)</label>
                 <textarea
                   value={formData.fullDescription}
                   onChange={(e) => setFormData({...formData, fullDescription: e.target.value})}
                   rows="3"
-                  placeholder="በአማርኛ ዝርዝር መግለጫ ያስገቡ (አማራጭ)"
+                  placeholder="ßëáßèáßê¢ßê¡ßè¢ ßï¥ßê¡ßï¥ßê¡ ßêÿßîìßêêßî½ ßï½ßê╡ßîêßëí (ßèáßê¢ßê½ßî¡)"
                 />
               </div>
 
@@ -497,7 +498,7 @@ const MenuTab = () => {
                     checked={formData.vegetarian}
                     onChange={(e) => setFormData({...formData, vegetarian: e.target.checked})}
                   />
-                  🌱 {t('Vegetarian')}
+                  ≡ƒî▒ {t('Vegetarian')}
                 </label>
                 <label className="checkbox-label">
                   <input
@@ -505,7 +506,7 @@ const MenuTab = () => {
                     checked={formData.spicy}
                     onChange={(e) => setFormData({...formData, spicy: e.target.checked})}
                   />
-                  🌶️ {t('Spicy')}
+                  ≡ƒî╢∩╕Å {t('Spicy')}
                 </label>
                 <label className="checkbox-label">
                   <input
@@ -513,7 +514,7 @@ const MenuTab = () => {
                     checked={formData.signature}
                     onChange={(e) => setFormData({...formData, signature: e.target.checked})}
                   />
-                  ⭐ {t('Signature Dish')}
+                  Γ¡É {t('Signature Dish')}
                 </label>
               </div>
 
@@ -553,7 +554,7 @@ const MenuTab = () => {
 
       {!menuItems.length ? (
         <div className="empty-state">
-          <div className="empty-icon">🍽️</div>
+          <div className="empty-icon">≡ƒì╜∩╕Å</div>
           <h3>{t('No Menu Items Yet')}</h3>
           <p>{t('Get started by adding your first menu item')}</p>
           <button className="btn-primary" onClick={() => {
@@ -565,7 +566,7 @@ const MenuTab = () => {
         </div>
       ) : !filteredMenuItems.length ? (
         <div className="empty-state search-empty-state">
-          <div className="empty-icon">⌕</div>
+          <div className="empty-icon">Γîò</div>
           <h3>{t('No matching menu items')}</h3>
           <p>{t('Try a different name, description, or category.')}</p>
           <button className="btn-secondary" onClick={() => {
@@ -580,13 +581,13 @@ const MenuTab = () => {
           {menuPagination.pageItems.map(item => (
             <div key={item._id} className="menu-item-card">
               <div className="menu-item-image">
-                {item.image && item.image !== 'default-food.jpg' ? (
+                {item.image && item.image !== 'default-food.jpg' && !imageErrors[`${item._id}:${item.image}`] ? (
                   <img 
                     src={getImageUrl(item.image)}
                     alt={item.name}
-                    onError={(e) => {
-                      e.target.style.display = 'none';
-                      e.target.parentNode.innerHTML = `<span class="no-image-emoji">${getEmojiForCategory(item.category)}</span>`;
+                    onError={() => {
+                      const imageKey = `${item._id}:${item.image}`;
+                      setImageErrors((previous) => ({ ...previous, [imageKey]: true }));
                     }}
                   />
                 ) : (
@@ -599,9 +600,9 @@ const MenuTab = () => {
                 <p className="description">{item.description}</p>
                 
                 <div className="menu-tags">
-                  {item.isVegetarian && <span className="tag vegetarian">🌱 {t('Vegetarian')}</span>}
-                  {item.isSpicy && <span className="tag spicy">🌶️ {t('Spicy')}</span>}
-                  {item.isSignature && <span className="tag signature">⭐ {t('Signature')}</span>}
+                  {item.isVegetarian && <span className="tag vegetarian">≡ƒî▒ {t('Vegetarian')}</span>}
+                  {item.isSpicy && <span className="tag spicy">≡ƒî╢∩╕Å {t('Spicy')}</span>}
+                  {item.isSignature && <span className="tag signature">Γ¡É {t('Signature')}</span>}
                 </div>
 
                 <div className="menu-item-footer">

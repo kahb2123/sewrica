@@ -1,28 +1,36 @@
-// src/pages/admin/components/Sidebar.jsx
+﻿// src/pages/admin/components/Sidebar.jsx
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
 import { useLanguage } from '../../../context/useLanguage';
 import './Sidebar.css';
 
-const Sidebar = ({ activeTab, onMenuClick, mobileMenuOpen, user, onClose }) => {
+const Sidebar = ({
+  activeTab,
+  onMenuClick,
+  mobileMenuOpen,
+  collapsed,
+  onToggleCollapse,
+  user,
+  onClose
+}) => {
   const navigate = useNavigate();
   const { canReadPage } = useAuth();
   const { t } = useLanguage();
 
   const menuItems = [
-    { id: 'overview', icon: '📊', label: 'Overview', page: 'adminDashboard' },
-    { id: 'orders', icon: '📦', label: 'Orders', page: 'adminOrders' },
-    { id: 'kitchen', icon: '🍳', label: 'Kitchen Display', page: 'staffOrdersCooking' },
-    { id: 'staff', icon: '👨‍🍳', label: 'Staff', page: 'adminStaff' },
-    { id: 'menu', icon: '🍽️', label: 'Menu Items', page: 'adminMenu' },
-    { id: 'stock', icon: '🔄', label: 'Stock In / Out', page: 'adminIngredients' },
-    { id: 'expenses', icon: '💸', label: 'Expenses', page: 'adminExpenses' },
-    { id: 'reports', icon: '📈', label: 'Reports', page: 'adminReports' },
-    { id: 'users', icon: '👥', label: 'Users', page: 'adminUsers' },
-    { id: 'lottery', icon: '🎲', label: 'Lottery' },
-    { id: 'giveaway', icon: '🎁', label: 'Giveaway' },
-    { id: 'permissions', icon: '🔐', label: 'Permissions' }
+    { id: 'overview', icon: '≡ƒôè', label: 'Overview', page: 'adminDashboard' },
+    { id: 'orders', icon: '≡ƒôª', label: 'Orders', page: 'adminOrders' },
+    { id: 'kitchen', icon: '≡ƒì│', label: 'Kitchen Display', page: 'staffOrdersCooking' },
+    { id: 'staff', icon: '≡ƒæ¿ΓÇì≡ƒì│', label: 'Staff', page: 'adminStaff' },
+    { id: 'menu', icon: '≡ƒì╜∩╕Å', label: 'Menu Items', page: 'adminMenu' },
+    { id: 'materials', icon: '≡ƒôª', label: 'Materials', page: 'adminMaterials' },
+    { id: 'stock', icon: '≡ƒöä', label: 'Inventory & Finance', page: 'adminIngredients' },
+    { id: 'reports', icon: '≡ƒôê', label: 'Reports', page: 'adminReports' },
+    { id: 'users', icon: '≡ƒæÑ', label: 'Users', page: 'adminUsers' },
+    { id: 'lottery', icon: '≡ƒÄ▓', label: 'Lottery' },
+    { id: 'giveaway', icon: '≡ƒÄü', label: 'Giveaway' },
+    { id: 'permissions', icon: '≡ƒöÉ', label: 'Permissions' }
   ];
 
   const visibleMenuItems = menuItems.filter(item => {
@@ -35,10 +43,23 @@ const Sidebar = ({ activeTab, onMenuClick, mobileMenuOpen, user, onClose }) => {
 
   return (
     <>
-      <div className={`admin-sidebar ${mobileMenuOpen ? 'open' : ''}`}>
+      <div className={`admin-sidebar ${mobileMenuOpen ? 'open' : ''} ${collapsed ? 'collapsed' : ''}`}>
         <div className="sidebar-header">
-          <h2>Sewrica Cafe</h2>
+          <h2>
+            <span className="sidebar-brand-full">Sewrica Cafe</span>
+            <span className="sidebar-brand-short" aria-hidden="true">SC</span>
+          </h2>
           <p>{t('Admin Panel')}</p>
+          <button
+            type="button"
+            className="sidebar-collapse-toggle"
+            onClick={onToggleCollapse}
+            aria-label={t(collapsed ? 'Expand sidebar' : 'Collapse sidebar')}
+            aria-expanded={!collapsed}
+            title={t(collapsed ? 'Expand sidebar' : 'Collapse sidebar')}
+          >
+            {collapsed ? 'ΓÇ║' : 'ΓÇ╣'}
+          </button>
         </div>
         
         <ul className="sidebar-menu">
@@ -47,6 +68,7 @@ const Sidebar = ({ activeTab, onMenuClick, mobileMenuOpen, user, onClose }) => {
               key={item.id}
               className={activeTab === item.id ? 'active' : ''} 
               onClick={() => onMenuClick(item.id)}
+              title={collapsed ? t(item.label) : undefined}
             >
               <span className="menu-icon">{item.icon}</span>
               <span className="menu-text">{t(item.label)}</span>
@@ -59,8 +81,14 @@ const Sidebar = ({ activeTab, onMenuClick, mobileMenuOpen, user, onClose }) => {
             <span className="user-name">{user?.name || 'Admin'}</span>
             <span className="user-role">{user?.role || 'admin'}</span>
           </div>
-          <button className="logout-btn" onClick={() => navigate('/')}>
-            ← {t('Back to Site')}
+          <button
+            className="logout-btn"
+            onClick={() => navigate('/')}
+            aria-label={t('Back to Site')}
+            title={collapsed ? t('Back to Site') : undefined}
+          >
+            <span aria-hidden="true">ΓåÉ</span>
+            <span className="sidebar-logout-label">{t('Back to Site')}</span>
           </button>
         </div>
       </div>

@@ -1,4 +1,4 @@
-// src/pages/StaffLogin.jsx (updated redirect logic)
+﻿// src/pages/StaffLogin.jsx (updated redirect logic)
 import React, { useState } from 'react';
 import { toast } from 'react-toastify';
 import { authService } from '../services/api';
@@ -65,7 +65,7 @@ const StaffLogin = () => {
     <div className="staff-login-container">
       <div className="staff-login-card">
         <div className="login-header">
-          <div className="staff-icon">👨‍🍳</div>
+          <div className="staff-icon">≡ƒæ¿ΓÇì≡ƒì│</div>
           <h1>{t('Staff Portal')}</h1>
           <p>SEWRICA Cafe - {t('Employee Login')}</p>
         </div>
@@ -73,7 +73,7 @@ const StaffLogin = () => {
         <form onSubmit={handleSubmit} className="login-form">
           <div className="form-group">
             <label>
-              <span className="input-icon">📧</span>
+              <span className="input-icon">≡ƒôº</span>
               {t('Email Address')}
             </label>
             <input
@@ -88,7 +88,7 @@ const StaffLogin = () => {
 
           <div className="form-group">
             <label>
-              <span className="input-icon">🔒</span>
+              <span className="input-icon">≡ƒöÆ</span>
               {t('Password')}
             </label>
             <div className="password-input">
@@ -105,7 +105,7 @@ const StaffLogin = () => {
                 className="password-toggle"
                 onClick={() => setShowPassword(!showPassword)}
               >
-                {showPassword ? '👁️' : '👁️‍🗨️'}
+                {showPassword ? '≡ƒæü∩╕Å' : '≡ƒæü∩╕ÅΓÇì≡ƒù¿∩╕Å'}
               </button>
             </div>
           </div>
@@ -129,24 +129,26 @@ const StaffLogin = () => {
         <div className="login-footer">
           <p>{t('Authorized personnel only')}</p>
           <div className="login-links">
-            <a href="/">← {t('Back to Customer Site')}</a>
+            <a href="/">ΓåÉ {t('Back to Customer Site')}</a>
             <span className="separator">|</span>
             <a href="/login">{t('Customer Login')}</a>
+            <span className="separator">|</span>
+            <a href="/supply-chain-demo">View Supply Chain Demo</a>
           </div>
         </div>
       </div>
 
       <div className="role-icons">
         <div className="role-icon">
-          <span>👨‍🍳</span>
+          <span>≡ƒæ¿ΓÇì≡ƒì│</span>
           <small>{t('Chefs')}</small>
         </div>
         <div className="role-icon">
-          <span>🚚</span>
+          <span>≡ƒÜÜ</span>
           <small>{t('Delivery')}</small>
         </div>
         <div className="role-icon">
-          <span>💰</span>
+          <span>≡ƒÆ░</span>
           <small>{t('Cashiers')}</small>
         </div>
       </div>

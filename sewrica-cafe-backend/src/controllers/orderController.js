@@ -1,11 +1,15 @@
-// src/controllers/orderController.js
+﻿// src/controllers/orderController.js
 const crypto = require('crypto');
-const { isValidObjectId } = require('../utils/ids');
 const Order = require('../models/Order');
 const Counter = require('../models/Counter');
 const stripe = require('../config/stripe');
 const User = require('../models/User');
 const MenuItem = require('../models/MenuItem');
+const Recipe = require('../models/Recipe');
+const Ingredient = require('../models/Ingredient');
+const StockAdjustment = require('../models/StockAdjustment');
+const FinancialTransaction = require('../models/FinancialTransaction');
+const { isValidObjectId } = require('../models/documentModel');
 const LotteryService = require('../services/lotteryService');
 const {
   createGuestAccessToken,
@@ -178,7 +182,7 @@ const createOrder = async (req, res) => {
         createdAt: order.createdAt,
         lotteryTicketNumber: order.lotteryTicketNumber // Include lottery ticket
       });
-      console.log(`📢 New order notification sent for order #${order.dailyOrderNumber || order.orderNumber} with lottery ticket ${lotteryTicketNumber}`);
+      console.log(`≡ƒôó New order notification sent for order #${order.dailyOrderNumber || order.orderNumber} with lottery ticket ${lotteryTicketNumber}`);
     }
 
     res.status(201).json({
@@ -380,9 +384,19 @@ const createStaffOrder = async (req, res) => {
 const updateOrderStatus = async (req, res) => {
   try {
     const { id } = req.params;
-    const { status, notes } = req.body;
+    const { status, notes, confirmPayment = false } = req.body;
 
-    console.log('📝 Update order status request:');
+    if (typeof confirmPayment !== 'boolean') {
+      return res.status(400).json({ message: 'confirmPayment must be a boolean' });
+    }
+    if (confirmPayment && status !== 'ready') {
+      return res.status(400).json({ message: 'Payment can only be confirmed when the kitchen marks an order ready' });
+    }
+    if (confirmPayment && req.user.role !== 'admin') {
+      return res.status(403).json({ message: 'Only an admin can confirm payment from the kitchen display' });
+    }
+
+    console.log('≡ƒô¥ Update order status request:');
     console.log('   Order ID:', id);
     console.log('   New Status:', status);
     console.log('   User Role:', req.user.role);
@@ -394,6 +408,15 @@ const updateOrderStatus = async (req, res) => {
       return res.status(400).json({ message: 'Invalid status' });
     }
 
+    if (status === 'cancelled') {
+      if (req.user.role !== 'admin') {
+        return res.status(403).json({ message: 'Only an admin can cancel an order' });
+      }
+      if (typeof notes !== 'string' || !notes.trim()) {
+        return res.status(400).json({ message: 'A cancellation reason is required' });
+      }
+    }
+
     // Find order
     const order = await Order.findById(id);
     if (!order) {
@@ -403,6 +426,11 @@ const updateOrderStatus = async (req, res) => {
     // Check permissions based on user role
     const userRole = req.user.role;
     const currentStatus = order.status;
+    const paymentWasAlreadyCompleted = order.paymentStatus === 'completed';
+
+    if (confirmPayment && order.paymentStatus === 'refunded') {
+      return res.status(409).json({ message: 'A refunded order cannot be marked paid from the kitchen display' });
+    }
 
     if (currentStatus === status) {
       return res.status(400).json({
@@ -414,33 +442,38 @@ const updateOrderStatus = async (req, res) => {
     console.log('   Current Status:', currentStatus);
     console.log('   Order Number:', order.orderNumber);
 
+    if (status === 'cancelled' && ['ready', 'out-for-delivery', 'delivered'].includes(currentStatus)) {
+      return res.status(400).json({
+        message: 'Orders cannot be rejected after the kitchen marks them ready'
+      });
+    }
+
     // Define allowed status transitions for each role
     const allowedTransitions = {
       admin: {
         pending: ['confirmed', 'cancelled'],
         confirmed: ['preparing', 'cancelled'],
-        preparing: ['cooking', 'ready', 'cancelled'],  // ← FIXED: Added 'ready'
+        preparing: ['cooking', 'ready', 'cancelled'],  // ΓåÉ FIXED: Added 'ready'
         cooking: ['ready', 'cancelled'],
-        ready: ['out-for-delivery', 'delivered', 'cancelled'],
-        'out-for-delivery': ['delivered', 'cancelled'],
+        ready: ['out-for-delivery', 'delivered'],
+        'out-for-delivery': ['delivered'],
         delivered: [],
         cancelled: []
       },
       cashier: {
         pending: ['confirmed', 'cancelled'],
         confirmed: ['preparing', 'cancelled'],
-        preparing: ['cooking', 'ready', 'cancelled'],  // ← FIXED: Added 'ready'
+        preparing: ['cooking', 'ready', 'cancelled'],  // ΓåÉ FIXED: Added 'ready'
         cooking: ['ready', 'cancelled'],
-        ready: ['out-for-delivery', 'delivered', 'cancelled'],
-        'out-for-delivery': ['delivered', 'cancelled'],
+        ready: ['out-for-delivery', 'delivered'],
+        'out-for-delivery': ['delivered'],
         delivered: [],
         cancelled: []
       },
       cook: {
-        pending: ['cancelled'],
-        confirmed: ['preparing', 'cancelled'],
-        preparing: ['cooking', 'cancelled'],
-        cooking: ['ready', 'cancelled']
+        confirmed: ['preparing'],
+        preparing: ['cooking'],
+        cooking: ['ready']
       },
       delivery: {
         ready: ['out-for-delivery'],
@@ -450,21 +483,21 @@ const updateOrderStatus = async (req, res) => {
 
     // Check if user role has permission
     if (!allowedTransitions[userRole]) {
-      console.log(`❌ Invalid user role: ${userRole}`);
+      console.log(`Γ¥î Invalid user role: ${userRole}`);
       return res.status(403).json({ 
         message: `Invalid user role: ${userRole}. Only admin, cashier, cook, or delivery can update order status.` 
       });
     }
 
     if (!allowedTransitions[userRole][currentStatus]) {
-      console.log(`❌ No transition defined for status ${currentStatus} for role ${userRole}`);
+      console.log(`Γ¥î No transition defined for status ${currentStatus} for role ${userRole}`);
       return res.status(403).json({ 
         message: `You cannot update order status from ${currentStatus} with role ${userRole}` 
       });
     }
 
     if (!allowedTransitions[userRole][currentStatus].includes(status)) {
-      console.log(`❌ Transition not allowed: ${currentStatus} -> ${status} for role ${userRole}`);
+      console.log(`Γ¥î Transition not allowed: ${currentStatus} -> ${status} for role ${userRole}`);
       console.log(`   Allowed transitions: ${allowedTransitions[userRole][currentStatus].join(', ')}`);
       return res.status(403).json({ 
         message: `You don't have permission to change order status from ${currentStatus} to ${status}`,
@@ -485,7 +518,9 @@ const updateOrderStatus = async (req, res) => {
       status,
       changedBy: req.user._id,
       changedAt: new Date(),
-      notes: notes || `Status changed from ${oldStatus} to ${status} by ${userRole}`
+      notes: confirmPayment && !paymentWasAlreadyCompleted
+        ? `${notes || `Status changed from ${oldStatus} to ${status} by ${userRole}`}; payment confirmed in kitchen display (${order.paymentMethod})`
+        : notes || `Status changed from ${oldStatus} to ${status} by ${userRole}`
     });
 
     // Track cooking time
@@ -497,6 +532,15 @@ const updateOrderStatus = async (req, res) => {
       order.cookingCompletedAt = new Date();
       const diffMs = order.cookingCompletedAt - order.cookingStartedAt;
       order.cookingTime = Math.round(diffMs / 60000);
+    }
+
+    if (confirmPayment && !paymentWasAlreadyCompleted) {
+      const paidAt = new Date();
+      order.paymentStatus = 'completed';
+      order.paidAt = paidAt;
+      order.processedAt = paidAt;
+      order.processedBy = req.user._id;
+      order.processedByName = req.user.name || '';
     }
 
     // Track delivery time
@@ -518,7 +562,7 @@ const updateOrderStatus = async (req, res) => {
     // Check if order becomes eligible for lottery (when delivered)
     if (status === 'delivered' && oldStatus !== 'delivered') {
       if (order.lotteryEligible && !order.lotteryWon) {
-        console.log(`🎫 Order #${order.dailyOrderNumber || order.orderNumber} is now eligible for lottery! Ticket: ${order.lotteryTicketNumber}`);
+        console.log(`≡ƒÄ½ Order #${order.dailyOrderNumber || order.orderNumber} is now eligible for lottery! Ticket: ${order.lotteryTicketNumber}`);
         
         const io = req.app.get('io');
         if (io) {
@@ -533,7 +577,13 @@ const updateOrderStatus = async (req, res) => {
     }
 
     await order.save();
-    console.log(`✅ Order ${order.dailyOrderNumber || order.orderNumber} status updated: ${oldStatus} -> ${status}`);
+
+    // ========== AUTO STOCK DEDUCTION on delivery ==========
+    if (status === 'delivered' && oldStatus !== 'delivered' && !order.stockDeducted) {
+      await deductIngredientsForOrder(order, req.user);
+    }
+
+    console.log(`Γ£à Order ${order.dailyOrderNumber || order.orderNumber} status updated: ${oldStatus} -> ${status}`);
 
     // Populate for response
     await order.populate('customer', 'name email');
@@ -570,7 +620,7 @@ const updateOrderStatus = async (req, res) => {
         updatedAt: new Date()
       });
 
-      console.log(`📢 Status update notification sent for order #${order.dailyOrderNumber || order.orderNumber}: ${oldStatus} -> ${status}`);
+      console.log(`≡ƒôó Status update notification sent for order #${order.dailyOrderNumber || order.orderNumber}: ${oldStatus} -> ${status}`);
     }
 
     res.json({
@@ -579,7 +629,7 @@ const updateOrderStatus = async (req, res) => {
       order
     });
   } catch (error) {
-    console.error('❌ Update order status error:', error);
+    console.error('Γ¥î Update order status error:', error);
     res.status(500).json({ 
       message: 'Failed to update order status',
       error: process.env.NODE_ENV === 'development' ? error.message : undefined
@@ -1018,6 +1068,101 @@ const refundPayment = async (req, res) => {
   }
 };
 
+// ========== STOCK DEDUCTION HELPER ==========
+// Deducts ingredients from inventory when an order is delivered,
+// based on the recipe for each menu item. Runs inside a DB transaction.
+
+const round2 = (value) => Math.round((Number(value) || 0) * 100) / 100;
+
+const deductIngredientsForOrder = async (order, user) => {
+  const session = await Order.startSession();
+  try {
+    await session.withTransaction(async () => {
+      let totalCogs = 0;
+
+      for (const orderItem of order.items) {
+        const recipe = await Recipe.findOne({ menuItem: orderItem.menuItem, isActive: true }).session(session);
+        if (!recipe) continue; // No recipe = no stock deduction
+
+        const orderQty = Number(orderItem.quantity) || 1;
+
+        const recipeYield = Number(recipe.preparationYield) || 1;
+
+        for (const recipeItem of recipe.items) {
+          const ingredient = await Ingredient.findById(recipeItem.ingredient).session(session);
+          if (!ingredient) continue;
+
+          // Convert recipe quantity to per-serving amount, then multiply by order quantity
+          // Default yield = 1 means 1 order consumes the full recipe ingredient quantity
+          const deductQty = (Number(recipeItem.quantity) / recipeYield) * orderQty;
+
+          if (Number(ingredient.quantity) < deductQty) {
+            // Not enough stock ΓÇö still record what we can, but don't go negative
+            const error = new Error(`Insufficient stock for ${ingredient.name}: need ${deductQty}, have ${ingredient.quantity}`);
+            error.statusCode = 400;
+            throw error;
+          }
+
+          const previousQuantity = Number(ingredient.quantity);
+          const newQuantity = previousQuantity - deductQty;
+          const unitCost = Number(ingredient.avgCost) || Number(ingredient.unitPrice) || 0;
+          const totalValue = round2(deductQty * unitCost);
+          totalCogs = round2(totalCogs + totalValue);
+
+          ingredient.quantity = newQuantity;
+          await ingredient.save({ session });
+
+          await StockAdjustment.create([{
+            ingredient: ingredient._id,
+            ingredientName: ingredient.name,
+            unit: ingredient.unit,
+            unitAbbreviation: '',
+            quantity: deductQty,
+            adjustmentType: 'decrease',
+            unitCost,
+            totalValue: round2(totalValue),
+            reason: 'consumption',
+            reasonLabel: 'Order consumption',
+            previousQuantity,
+            newQuantity,
+            date: new Date(),
+            performedBy: user._id,
+            performedByName: user.name || '',
+            notes: `Auto-deducted for order ${order.dailyOrderNumber || order.orderNumber}`,
+            order: order._id,
+            orderNumber: order.dailyOrderNumber || order.orderNumber
+          }], { session });
+
+          await FinancialTransaction.create([{
+            transactionNumber: `FIN-${Date.now()}`,
+            type: 'cogs',
+            category: 'ingredients',
+            description: `COGS: ${recipeItem.ingredientName} for order ${order.dailyOrderNumber || order.orderNumber}`,
+            amount: round2(totalValue),
+            currency: 'ETB',
+            date: new Date(),
+            paymentMethod: 'cash',
+            referenceType: 'order',
+            referenceId: order._id,
+            referenceNumber: order.dailyOrderNumber || order.orderNumber,
+            recordedBy: user._id,
+            recordedByName: user.name || ''
+          }], { session });
+        }
+      }
+
+      order.stockDeducted = true;
+      order.cogsAmount = totalCogs;
+      await order.save({ session });
+    });
+  } catch (error) {
+    console.error('Stock deduction error:', error);
+    // Don't fail the order status update if stock deduction fails
+  } finally {
+    await session.endSession();
+  }
+};
+
 // Keep new numbers above the highest order number from before the counter existed.
 const ORDER_NUMBER_COUNTER_ID = 'orderNumber';
 const ORDER_NUMBER_LENGTH = 4;
@@ -1026,8 +1171,8 @@ const DAILY_ORDER_NUMBER_LENGTH = 4;
 const ORDER_TIME_ZONE = 'Africa/Addis_Ababa';
 
 const initializeOrderNumberCounter = async () => {
-  const counter = await Counter.findById(ORDER_NUMBER_COUNTER_ID);
-  if (counter) {
+  const counterExists = await Counter.exists({ _id: ORDER_NUMBER_COUNTER_ID });
+  if (counterExists) {
     return;
   }
 
@@ -1077,9 +1222,9 @@ const getOrderDateKey = (date) => {
 const generateDailyOrderNumber = async (date) => {
   const orderDateKey = getOrderDateKey(date);
   const counterId = `dailyOrderNumber:${orderDateKey}`;
-  const existingCounter = await Counter.findById(counterId);
+  let counterExists = await Counter.exists({ _id: counterId });
 
-  if (!existingCounter) {
+  if (!counterExists) {
     const localDayStart = new Date(
       `${orderDateKey.slice(0, 4)}-${orderDateKey.slice(4, 6)}-${orderDateKey.slice(6, 8)}T00:00:00+03:00`
     );

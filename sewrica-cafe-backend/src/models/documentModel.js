@@ -430,7 +430,7 @@ const aggregate = async (documents, pipeline, model) => {
             const value = resolveExpression(accumulator.$addToSet, row);
             if (!entry[field].some((existing) => equal(existing, value))) entry[field].push(value);
           } else if (accumulator.$first !== undefined && entry[field] === undefined) {
-            entry[field] = resolveExpression(accumulator.$first, row);
+            entry[field] = resolveExpression(accumulator.$first, row, { ROOT: row });
           } else if (accumulator.$max !== undefined) {
             const value = resolveExpression(accumulator.$max, row);
             if (entry[field] === 0 || compare(entry[field], value) < 0) entry[field] = value;
@@ -473,11 +473,15 @@ const createModel = (name, options = {}) => {
     const values = Object.fromEntries(
       Object.entries(clone(input)).filter(([, value]) => value !== undefined)
     );
-    const result = { ...clone(defaults), ...values };
-    if (options.createdAtDefault && !result.createdAt) result.createdAt = now;
+    const defaultValues = Object.fromEntries(Object.entries(defaults).map(([key, value]) => [
+      key,
+      typeof value === 'function' ? value() : clone(value)
+    ]));
+    const result = { ...defaultValues, ...values };
+    if (!result.createdAt) result.createdAt = now;
+    result.updatedAt = now;
     if (options.timestamps) {
       if (!result.createdAt) result.createdAt = now;
-      result.updatedAt = now;
     }
     if (result._id === undefined) result._id = objectId();
     if (name === 'Order') {
@@ -511,10 +515,9 @@ const createModel = (name, options = {}) => {
     const hasValidDate = (value) => value != null && Number.isFinite(new Date(value).getTime());
     return rows.map((row) => {
       const document = parseRow(row.document_json);
-      if (name === 'Order') {
-        if (!hasValidDate(document.createdAt) && row.created_at) document.createdAt = new Date(row.created_at);
-        if (!hasValidDate(document.updatedAt) && row.updated_at) document.updatedAt = new Date(row.updated_at);
-      }
+      if (document._id === undefined) document._id = row.document_id;
+      if (!hasValidDate(document.createdAt) && row.created_at) document.createdAt = new Date(row.created_at);
+      if (!hasValidDate(document.updatedAt) && row.updated_at) document.updatedAt = new Date(row.updated_at);
       return document;
     });
   };
@@ -589,17 +592,23 @@ const createModel = (name, options = {}) => {
     }
 
     async populate(path, projection) {
-      const [field, subfield] = path.split('.');
-      const populateModel = options.populate && options.populate[field];
+      const parts = path.split('.');
+      const field = parts.pop();
+      const populateModel = options.populate && (options.populate[path] || options.populate[parts[0] || field]);
       if (!populateModel) return this;
       const foreignModel = modelRegistry.get(populateModel);
       if (!foreignModel) return this;
-      if (subfield && Array.isArray(this[field])) {
-        for (const item of this[field]) {
-          if (item[subfield]) item[subfield] = await foreignModel.findById(item[subfield], projection);
+      let parents = [this];
+      for (const part of parts) {
+        parents = parents.flatMap((parent) => {
+          const value = parent && parent[part];
+          return Array.isArray(value) ? value : value ? [value] : [];
+        });
+      }
+      for (const parent of parents) {
+        if (parent && parent[field]) {
+          parent[field] = await foreignModel.findById(parent[field], projection);
         }
-      } else if (this[field]) {
-        this[field] = await foreignModel.findById(this[field], projection);
       }
       return this;
     }
@@ -726,11 +735,17 @@ const createModel = (name, options = {}) => {
       if (projection) q.select(projection);
       return q;
     }
-    static async create(values) {
-      if (Array.isArray(values)) return Promise.all(values.map((value) => saveRecord(value)));
-      return saveRecord(values);
+    static async create(values, optionsArg = {}) {
+      const connection = optionsArg.session && optionsArg.session.connection;
+      if (Array.isArray(values)) {
+        return Promise.all(values.map((value) => saveRecord(value, connection)));
+      }
+      return saveRecord(values, connection);
     }
-    static async insertMany(values) { return Promise.all(values.map((value) => saveRecord(value))); }
+    static async insertMany(values, optionsArg = {}) {
+      const connection = optionsArg.session && optionsArg.session.connection;
+      return Promise.all(values.map((value) => saveRecord(value, connection)));
+    }
     static async countDocuments(query = {}) {
       return (await Model._all()).filter((doc) => matches(doc, query)).length;
     }
@@ -821,16 +836,31 @@ const createModel = (name, options = {}) => {
         throw error;
       } finally { if (ownConnection) connection.release(); }
     }
-    static async bulkWrite(operations) {
-      const connection = await database.getConnection();
+    static async bulkWrite(operations, optionsArg = {}) {
+      const connection = optionsArg.session && optionsArg.session.connection
+        ? optionsArg.session.connection : await database.getConnection();
+      const ownConnection = !(optionsArg.session && optionsArg.session.connection);
       try {
-        await connection.beginTransaction();
+        if (ownConnection) await connection.beginTransaction();
         let modifiedCount = 0;
         for (const operation of operations) {
           if (operation.updateOne) {
-            const { filter, update } = operation.updateOne;
+            const { filter, update, upsert } = operation.updateOne;
             const rows = await rowsFrom(connection, true);
-            const record = rows.find((doc) => matches(doc, filter));
+            let record = rows.find((doc) => matches(doc, filter));
+            if (!record && upsert) {
+              record = {};
+              for (const [key, value] of Object.entries(filter)) {
+                if (!key.startsWith('$') && (!value || typeof value !== 'object' || value instanceof Date)) {
+                  setPath(record, key, value);
+                }
+              }
+              record = prepare(record);
+              applyUpdate(record, update);
+              await saveRecord(record, connection);
+              modifiedCount += 1;
+              continue;
+            }
             if (record) {
               applyUpdate(record, update);
               await saveRecord(record, connection);
@@ -838,12 +868,12 @@ const createModel = (name, options = {}) => {
             }
           }
         }
-        await connection.commit();
+        if (ownConnection) await connection.commit();
         return { acknowledged: true, modifiedCount, matchedCount: modifiedCount };
       } catch (error) {
-        await connection.rollback();
+        if (ownConnection) await connection.rollback();
         throw error;
-      } finally { connection.release(); }
+      } finally { if (ownConnection) connection.release(); }
     }
     static async aggregate(pipeline = []) {
       return aggregate(await Model._all(), pipeline, Model);
@@ -851,27 +881,52 @@ const createModel = (name, options = {}) => {
     static async startSession() {
       const connection = await database.getConnection();
       let inTransaction = false;
-      return {
+      let ended = false;
+      const session = {
         connection,
         withTransaction: async (callback) => {
+          if (ended) throw new Error('Cannot use an ended session');
+          if (inTransaction) throw new Error('A transaction is already active');
           await connection.beginTransaction();
           inTransaction = true;
+          let result;
           try {
-            const result = await callback();
+            result = await callback(session);
+          } catch (error) {
+            try {
+              await connection.rollback();
+            } catch (rollbackError) {
+              error.rollbackError = rollbackError;
+            }
+            inTransaction = false;
+            throw error;
+          }
+          try {
             await connection.commit();
             inTransaction = false;
             return result;
           } catch (error) {
-            await connection.rollback();
+            try {
+              await connection.rollback();
+            } catch (rollbackError) {
+              error.rollbackError = rollbackError;
+            }
             inTransaction = false;
             throw error;
           }
         },
         endSession: async () => {
-          if (inTransaction) await connection.rollback();
-          connection.release();
+          if (ended) return;
+          ended = true;
+          try {
+            if (inTransaction) await connection.rollback();
+          } finally {
+            inTransaction = false;
+            connection.release();
+          }
         }
       };
+      return session;
     }
     static isValidObjectId(value) { return isValidObjectId(value); }
   }

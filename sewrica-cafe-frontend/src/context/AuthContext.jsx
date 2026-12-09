@@ -1,4 +1,4 @@
-// src/context/AuthContext.jsx
+﻿// src/context/AuthContext.jsx
 /* eslint-disable react-refresh/only-export-components */
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import { authService, ROLE_PERMISSIONS, ROLE_HIERARCHY, PAGE_ACCESS } from '../services/api';
@@ -46,13 +46,13 @@ export const AuthProvider = ({ children }) => {
       const token = storage.getItem('token');
       const storedUser = storage.getItem('user');
 
-      console.log('🔐 Auth Init - Token exists:', !!token);
-      console.log('🔐 Auth Init - Stored user:', storedUser);
+      console.log('≡ƒöÉ Auth Init - Token exists:', !!token);
+      console.log('≡ƒöÉ Auth Init - Stored user:', storedUser);
 
       if (token && storedUser) {
         try {
           const userData = JSON.parse(storedUser);
-          console.log('🔐 Auth Init - Loaded user:', userData);
+          console.log('≡ƒöÉ Auth Init - Loaded user:', userData);
           setUser(userData);
         } catch (error) {
           console.error('Error parsing stored user:', error);
@@ -71,9 +71,9 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (email, password) => {
     try {
-      console.log('🔐 Login attempt:', email);
+      console.log('≡ƒöÉ Login attempt:', email);
       const data = await authService.login(email, password);
-      console.log('🔐 Login response:', data);
+      console.log('≡ƒöÉ Login response:', data);
       
       if (data && data.success && data.token) {
         const userData = data.user || data;
@@ -83,12 +83,12 @@ export const AuthProvider = ({ children }) => {
           name: userData.name,
           email: userData.email,
           phone: userData.phone,
-          profileImageUrl: userData.profileImageUrl || '',
+          profilePicture: userData.profilePicture || '',
           role: userData.role || 'customer'
         };
         
-        console.log('🔐 Login - Normalized user:', normalized);
-        console.log('🔐 Login - User role:', normalized.role);
+        console.log('≡ƒöÉ Login - Normalized user:', normalized);
+        console.log('≡ƒöÉ Login - User role:', normalized.role);
         
         storage.setItem('token', data.token);
         storage.setItem('user', JSON.stringify(normalized));
@@ -106,7 +106,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = () => {
-    console.log('🔐 Logout - Clearing session');
+    console.log('≡ƒöÉ Logout - Clearing session');
     storage.removeItem('token');
     storage.removeItem('user');
     setUser(null);
@@ -115,7 +115,6 @@ export const AuthProvider = ({ children }) => {
   };
 
   const updateUser = (updates) => {
-    if (!user) return;
     const updatedUser = { ...user, ...updates };
     storage.setItem('user', JSON.stringify(updatedUser));
     setUser(updatedUser);

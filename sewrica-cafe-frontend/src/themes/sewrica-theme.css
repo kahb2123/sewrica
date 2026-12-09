@@ -1,4 +1,4 @@
-/* src/themes/sewrica-theme.css */
+﻿/* src/themes/sewrica-theme.css */
 /* ========================================
    SEWRICA RESTAURANT - COMPLETE THEME
    Colors based on Sewrica Logo
@@ -510,8 +510,8 @@ body {
 }
 
 .Toastify__toast--info {
-  background: var(--gradient-warm);
-  color: var(--color-dark);
+  background: #dc2626;
+  color: #ffffff;
 }
 
 /* ========================================

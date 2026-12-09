@@ -1,4 +1,4 @@
-/* src/pages/admin/tabs/ReportsTab.css */
+﻿/* src/pages/admin/tabs/ReportsTab.css */
 
 .reports-tab {
   padding: clamp(18px, 3vw, 34px);
@@ -701,3 +701,8 @@
     grid-template-columns: 1fr;
   }
 }
+
+.material-status-pending { background: #fef3c7; color: #92400e; }
+.material-status-fulfilled { background: #dcfce7; color: #166534; }
+.material-status-cancelled { background: #fee2e2; color: #991b1b; }
+.material-status-returned { background: #e0e7ff; color: #3730a3; }

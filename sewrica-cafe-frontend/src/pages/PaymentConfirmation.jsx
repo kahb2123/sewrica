@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { 
   FaCheckCircle, FaPrint, FaDownload, FaEnvelope, 
@@ -110,9 +110,9 @@ const PaymentConfirmation = () => {
     if (order.lotteryTicketNumber) {
       lotterySection = `
 ----------------------------------
-🎫 LOTTERY TICKET 🎫
+≡ƒÄ½ LOTTERY TICKET ≡ƒÄ½
 Ticket Number: ${order.lotteryTicketNumber}
-Status: ${order.lotteryWon ? 'WINNER! 🏆' : (order.status === 'delivered' ? 'Active' : 'Pending')}
+Status: ${order.lotteryWon ? 'WINNER! ≡ƒÅå' : (order.status === 'delivered' ? 'Active' : 'Pending')}
 ${order.lotteryWon ? 'Congratulations! You have won a prize! Please contact us to claim.' : 'Keep this ticket for monthly giveaways!'}
 ----------------------------------`;
     }
@@ -240,7 +240,7 @@ Thank you for choosing SEWRICA Cafe!
           <div className="info-item">
             <span className="label">{t('Status')}</span>
             <span className={`value status-${orderStatus}`}>
-              {t(orderStatus.charAt(0).toUpperCase() + orderStatus.slice(1))}
+              {t(orderStatus.charAt(0).toUpperCase() + orderStatus.slice(1).replace(/-/g, ' '))}
             </span>
           </div>
         </div>
@@ -254,7 +254,7 @@ Thank you for choosing SEWRICA Cafe!
               </div>
               <div className="lottery-info">
                 <h3>
-                  {order.lotteryWon ? `🏆 ${t('YOU WON!')} 🏆` : `🎫 ${t('Your Lottery Ticket')}`}
+                  {order.lotteryWon ? `≡ƒÅå ${t('YOU WON!')} ≡ƒÅå` : `≡ƒÄ½ ${t('Your Lottery Ticket')}`}
                 </h3>
                 <p className="ticket-number">Ticket #: {order.lotteryTicketNumber}</p>
                 <p className="lottery-message">
@@ -266,7 +266,7 @@ Thank you for choosing SEWRICA Cafe!
                 </p>
                 {order.lotteryWon && (
                   <button className="claim-prize-btn" onClick={() => toast.info('Please contact Sewrica Cafe to claim your prize!')}>
-                    {t('Claim Prize →')}
+                    {t('Claim Prize ΓåÆ')}
                   </button>
                 )}
               </div>
@@ -277,7 +277,7 @@ Thank you for choosing SEWRICA Cafe!
         {/* Connection Status */}
         {!connected && (
           <div className="connection-warning">
-            <p>⚠️ {t('Real-time updates disconnected. Reconnecting...')}</p>
+            <p>ΓÜá∩╕Å {t('Real-time updates disconnected. Reconnecting...')}</p>
           </div>
         )}
 
@@ -389,7 +389,7 @@ Thank you for choosing SEWRICA Cafe!
                   </span>
                   <span className="info-value">
                     {order.deliveryMethod === 'dine-in'
-                      ? order.tableNumber || '—'
+                      ? order.tableNumber || 'ΓÇö'
                       : order.deliveryMethod === 'delivery'
                         ? formatDeliveryAddress(order.deliveryAddress, order)
                         : t('Megenagna, Metebaber Building, 2nd Floor')}
@@ -436,15 +436,15 @@ Thank you for choosing SEWRICA Cafe!
         <div className="modal-overlay" onClick={() => setShowLotteryModal(false)}>
           <div className="modal-content lottery-modal" onClick={e => e.stopPropagation()}>
             <div className="modal-header">
-              <h2>🎫 {t('Your Lottery Ticket')}</h2>
-              <button className="modal-close-btn" onClick={() => setShowLotteryModal(false)}>×</button>
+              <h2>≡ƒÄ½ {t('Your Lottery Ticket')}</h2>
+              <button className="modal-close-btn" onClick={() => setShowLotteryModal(false)}>├ù</button>
             </div>
             <div className="lottery-modal-content">
               <div className={`lottery-ticket ${order.lotteryWon ? 'winner-ticket' : ''}`}>
                 <div className="ticket-header">
-                  <span className="ticket-icon">🎫</span>
+                  <span className="ticket-icon">≡ƒÄ½</span>
                   <span className="ticket-title">SEWRICA CAFE</span>
-                  <span className="ticket-icon">🎲</span>
+                  <span className="ticket-icon">≡ƒÄ▓</span>
                 </div>
                 <div className="ticket-number-large">
                   {order.lotteryTicketNumber}
@@ -457,11 +457,11 @@ Thank you for choosing SEWRICA Cafe!
                 </div>
                 <div className="ticket-status">
                   {order.lotteryWon ? (
-                    <span className="winner-badge">🏆 {t('YOU WON!')} 🏆</span>
+                    <span className="winner-badge">≡ƒÅå {t('YOU WON!')} ≡ƒÅå</span>
                   ) : isEligibleForLottery ? (
-                    <span className="active-badge">✅ {t('Active for Monthly Draw')}</span>
+                    <span className="active-badge">Γ£à {t('Active for Monthly Draw')}</span>
                   ) : (
-                    <span className="pending-badge">⏳ {t('Will be active after delivery')}</span>
+                    <span className="pending-badge">ΓÅ│ {t('Will be active after delivery')}</span>
                   )}
                 </div>
                 <div className="ticket-footer">
@@ -472,7 +472,7 @@ Thank you for choosing SEWRICA Cafe!
             </div>
             <div className="modal-actions">
               <button className="btn-print-ticket" onClick={() => window.print()}>
-                🖨️ {t('Print Ticket')}
+                ≡ƒû¿∩╕Å {t('Print Ticket')}
               </button>
               <button className="btn-close" onClick={() => setShowLotteryModal(false)}>
                 {t('Close')}

@@ -1,4 +1,4 @@
-/* src/pages/admin/components/modals/Modals.css */
+﻿/* src/pages/admin/components/modals/Modals.css */
 .modal-overlay {
   position: fixed;
   top: 0;
@@ -151,6 +151,43 @@
   background: #da190b;
 }
 
+.order-cancel-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.order-cancel-actions button {
+  flex: 1;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.order-cancel-back {
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+}
+
+.order-cancel-submit {
+  border: 1px solid #b91c1c;
+  background: #dc2626;
+  color: #fff;
+}
+
+.order-cancel-submit:hover:not(:disabled) {
+  background: #b91c1c;
+}
+
+.order-cancel-submit:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 @media (max-width: 768px) {
   .modal-overlay {
     align-items: flex-start;
@@ -165,6 +202,10 @@
   }
   
   .modal-actions {
+    flex-direction: column;
+  }
+
+  .order-cancel-actions {
     flex-direction: column;
   }
 }

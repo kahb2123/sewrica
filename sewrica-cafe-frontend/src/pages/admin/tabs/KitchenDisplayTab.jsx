@@ -1,11 +1,12 @@
-// src/pages/admin/tabs/KitchenDisplayTab.jsx
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+﻿// src/pages/admin/tabs/KitchenDisplayTab.jsx
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { staffService, getOrderNumberLabel } from '../../../services/api';
 import { useAuth } from '../../../context/AuthContext';
 import { useSocket } from '../../../context/SocketContext';
 import { useLanguage } from '../../../context/useLanguage';
+import RejectOrderModal from '../components/modals/RejectOrderModal';
 import './KitchenDisplayTab.css';
 
 const KITCHEN_REFRESH_INTERVAL_MS = 15000;
@@ -36,10 +37,10 @@ const ADMIN_PATH_TO_READY = {
 };
 
 const STATUS_LABELS = {
-  pending: ['⏳', 'Pending'],
-  confirmed: ['📋', 'Confirmed'],
-  preparing: ['🔥', 'Preparing'],
-  cooking: ['🔥', 'Cooking']
+  pending: ['ΓÅ│', 'Pending'],
+  confirmed: ['≡ƒôï', 'Confirmed'],
+  preparing: ['≡ƒöÑ', 'Preparing'],
+  cooking: ['≡ƒöÑ', 'Cooking']
 };
 
 const statusLabel = (status, t) => {
@@ -85,10 +86,15 @@ const KitchenDisplayTab = ({ readOnly = false, tvMode = false }) => {
   const [busyChefIds, setBusyChefIds] = useState(new Set());
   const [busyDeliveryIds, setBusyDeliveryIds] = useState(new Set());
   const [busyWaiterIds, setBusyWaiterIds] = useState(new Set());
+  const [orderToCancel, setOrderToCancel] = useState(null);
+  const [cancellationReason, setCancellationReason] = useState('');
+  const [showCancelModal, setShowCancelModal] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const [assignmentSoundEnabled, setAssignmentSoundEnabled] = useState(false);
+  const audioContextRef = useRef(null);
   const { canWritePage, userRole } = useAuth();
   const { connected, socket } = useSocket();
-  const canCancelOrder = !readOnly && ['admin', 'cashier'].includes(userRole);
+  const canCancelOrder = !readOnly && userRole === 'admin';
   const canAssignStaff = !readOnly
     && canWritePage('staffDashboard')
     && canWritePage('staffOrdersCooking');
@@ -96,6 +102,52 @@ const KitchenDisplayTab = ({ readOnly = false, tvMode = false }) => {
     () => tvMode ? orders.filter(hasAssignedStaff) : orders,
     [orders, tvMode]
   );
+
+  const playAssignmentSound = useCallback(() => {
+    const audioContext = audioContextRef.current;
+    if (!tvMode || !assignmentSoundEnabled || !audioContext) return;
+
+    try {
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      const startAt = audioContext.currentTime;
+      oscillator.type = 'sine';
+      oscillator.frequency.setValueAtTime(880, startAt);
+      oscillator.frequency.setValueAtTime(660, startAt + 0.16);
+      gain.gain.setValueAtTime(0.0001, startAt);
+      gain.gain.exponentialRampToValueAtTime(0.18, startAt + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.38);
+      oscillator.connect(gain);
+      gain.connect(audioContext.destination);
+      oscillator.start(startAt);
+      oscillator.stop(startAt + 0.4);
+    } catch (error) {
+      console.error('Kitchen TV: failed to play assignment sound', error);
+    }
+  }, [assignmentSoundEnabled, tvMode]);
+
+  const enableAssignmentSound = async () => {
+    const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextConstructor) {
+      toast.error(t('This browser does not support kitchen assignment sounds.'));
+      return;
+    }
+
+    try {
+      const audioContext = audioContextRef.current || new AudioContextConstructor();
+      audioContextRef.current = audioContext;
+      await audioContext.resume();
+      setAssignmentSoundEnabled(true);
+      toast.success(t('Assignment sound enabled'));
+    } catch (error) {
+      console.error('Kitchen TV: failed to enable assignment sound', error);
+      toast.error(t('Could not enable sound. Check your browser audio settings.'));
+    }
+  };
+
+  const disableAssignmentSound = () => {
+    setAssignmentSoundEnabled(false);
+  };
 
   const loadOrders = useCallback(async (showLoading = true) => {
     try {
@@ -151,21 +203,34 @@ const KitchenDisplayTab = ({ readOnly = false, tvMode = false }) => {
     };
 
     const refreshOrders = () => loadOrders(false);
+    const handleStaffTaskAssigned = (data) => {
+      if (!data?.orderId) return;
+      playAssignmentSound();
+      loadOrders(false);
+    };
     const removeReadyOrder = (data) => {
       setOrders((prev) => prev.filter((order) => order._id !== data.orderId));
     };
 
     socket.on('new-order', handleNewOrder);
     socket.on('order-ready', removeReadyOrder);
+    if (tvMode) socket.on('staff-task-assigned', handleStaffTaskAssigned);
     KITCHEN_REFRESH_EVENTS.forEach((eventName) => socket.on(eventName, refreshOrders));
     loadOrders(false);
 
     return () => {
       socket.off('new-order', handleNewOrder);
       socket.off('order-ready', removeReadyOrder);
+      if (tvMode) socket.off('staff-task-assigned', handleStaffTaskAssigned);
       KITCHEN_REFRESH_EVENTS.forEach((eventName) => socket.off(eventName, refreshOrders));
     };
-  }, [connected, socket, loadOrders, tvMode, t]);
+  }, [connected, socket, loadOrders, tvMode, t, playAssignmentSound]);
+
+  useEffect(() => () => {
+    if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
+      audioContextRef.current.close();
+    }
+  }, []);
 
    const completeOrder = async (order) => {
      if (readOnly || busyChefIds.size > 0 || busyDeliveryIds.size > 0) return;
@@ -191,18 +256,22 @@ const KitchenDisplayTab = ({ readOnly = false, tvMode = false }) => {
     }
   };
 
-  const cancelOrder = async (order) => {
-    if (!canCancelOrder || busyChefIds.has(order._id)) return;
-    if (!window.confirm(t('Are you sure you want to cancel this order?'))) return;
+  const cancelOrder = async () => {
+    if (!canCancelOrder || !orderToCancel || !cancellationReason.trim()) return;
+    const order = orderToCancel;
+    if (busyChefIds.has(order._id)) return;
 
     setBusyChefIds((prev) => new Set([...prev, order._id]));
     try {
       await staffService.updateKitchenOrderStatus(
         order._id,
         'cancelled',
-        'Cancelled from kitchen display'
+        cancellationReason.trim()
       );
       setOrders((prev) => prev.filter((item) => item._id !== order._id));
+      setShowCancelModal(false);
+      setOrderToCancel(null);
+      setCancellationReason('');
       toast.success(t('Order cancelled successfully'));
     } catch (error) {
       console.error('Kitchen: failed to cancel order', error);
@@ -336,14 +405,24 @@ const KitchenDisplayTab = ({ readOnly = false, tvMode = false }) => {
 
   return (
     <div className={`kitchen-display-tab ${tvMode ? 'tv-mode' : ''}`}>
+      {tvMode && (
+        <button
+          className="kds-tv-sound-toggle"
+          type="button"
+          onClick={assignmentSoundEnabled ? disableAssignmentSound : enableAssignmentSound}
+          aria-pressed={assignmentSoundEnabled}
+        >
+          {assignmentSoundEnabled ? `≡ƒöè ${t('Sound on')}` : `≡ƒöç ${t('Enable sound')}`}
+        </button>
+      )}
       <div className="kds-header">
         <div>
-          <h1 className="kds-title">🍳 {t('Kitchen Display System')}</h1>
+          <h1 className="kds-title">≡ƒì│ {t('Kitchen Display System')}</h1>
           <p className="kds-subtitle">{t('Manage orders and assign chefs to cooking tasks')}</p>
         </div>
         <div className="kds-header-actions">
           <span className={`kds-connection ${connected ? 'online' : 'offline'}`}>
-            {connected ? `● ${t('Live')}` : `○ ${t('Reconnecting')}`}
+            {connected ? `ΓùÅ ${t('Live')}` : `Γùï ${t('Reconnecting')}`}
           </span>
           {!tvMode && (
             <>
@@ -352,9 +431,9 @@ const KitchenDisplayTab = ({ readOnly = false, tvMode = false }) => {
                 type="button"
                 onClick={openTvMode}
               >
-                📺 {t('Open TV mode')}
+                ≡ƒô║ {t('Open TV mode')}
               </button>
-              <button className="kds-refresh" onClick={() => loadOrders(false)}>🔄 {t('Refresh')}</button>
+              <button className="kds-refresh" onClick={() => loadOrders(false)}>≡ƒöä {t('Refresh')}</button>
             </>
           )}
         </div>
@@ -362,27 +441,27 @@ const KitchenDisplayTab = ({ readOnly = false, tvMode = false }) => {
 
       <div className="kds-stats">
         <div className="kds-stat-card">
-          <span className="kds-stat-icon">📦</span>
+          <span className="kds-stat-icon">≡ƒôª</span>
           <span className="kds-stat-label">{t('In Queue')}</span>
           <span className="kds-stat-value">{visibleOrders.length}</span>
         </div>
         <div className="kds-stat-card pending">
-          <span className="kds-stat-icon">⏳</span>
+          <span className="kds-stat-icon">ΓÅ│</span>
           <span className="kds-stat-label">{t('Pending')}</span>
           <span className="kds-stat-value">{visibleOrders.filter((o) => o.status === 'pending').length}</span>
         </div>
         <div className="kds-stat-card cooking">
-          <span className="kds-stat-icon">🔥</span>
+          <span className="kds-stat-icon">≡ƒöÑ</span>
           <span className="kds-stat-label">{t('Cooking')}</span>
           <span className="kds-stat-value">{visibleOrders.filter((o) => o.status === 'preparing' || o.status === 'cooking').length}</span>
         </div>
         <div className="kds-stat-card unassigned">
-          <span className="kds-stat-icon">🧑‍🍳</span>
+          <span className="kds-stat-icon">≡ƒºæΓÇì≡ƒì│</span>
           <span className="kds-stat-label">{t('No Chef')}</span>
           <span className="kds-stat-value">{unassignedCount}</span>
         </div>
         <div className="kds-stat-card urgent">
-          <span className="kds-stat-icon">⏰</span>
+          <span className="kds-stat-icon">ΓÅ░</span>
           <span className="kds-stat-label">{t('Over')} {URGENT_AFTER_MINUTES}{t('m')}</span>
           <span className="kds-stat-value">{urgentCount}</span>
         </div>
@@ -417,7 +496,7 @@ const KitchenDisplayTab = ({ readOnly = false, tvMode = false }) => {
         <div className="kds-board">
           {queue.length === 0 ? (
             <div className="kds-empty">
-              <p>🎉 {t('No orders in kitchen! Everything is caught up!')}</p>
+              <p>≡ƒÄë {t('No orders in kitchen! Everything is caught up!')}</p>
             </div>
           ) : (
             <>
@@ -451,7 +530,7 @@ const KitchenDisplayTab = ({ readOnly = false, tvMode = false }) => {
                     <ul className="kds-col-items" data-label={t('Items')}>
                       {(order.items || []).map((item, index) => (
                         <li key={item.menuItem?._id || item.menuItem || index} className="kds-item">
-                          <span className="kds-item-qty">{item.quantity}×</span>
+                          <span className="kds-item-qty">{item.quantity}├ù</span>
                           <span className="kds-item-name">
                             {language === 'am' ? item.menuItem?.nameAm || item.name : item.name}
                           </span>
@@ -475,7 +554,7 @@ const KitchenDisplayTab = ({ readOnly = false, tvMode = false }) => {
                     <div className="kds-col-chef" data-label={t('Chef')}>
                       {readOnly ? (
                         <span className="kds-chef-name">
-                          {order.assignedChef ? order.assignedChef.name : '—'}
+                          {order.assignedChef ? order.assignedChef.name : 'ΓÇö'}
                         </span>
                       ) : (
                         <select
@@ -500,7 +579,7 @@ const KitchenDisplayTab = ({ readOnly = false, tvMode = false }) => {
                           {[
                             order.assignedWaiter?.name && `${t('Waiter')}: ${order.assignedWaiter.name}`,
                             order.assignedDelivery?.name && `${t('Delivery')}: ${order.assignedDelivery.name}`
-                          ].filter(Boolean).join(' / ') || '—'}
+                          ].filter(Boolean).join(' / ') || 'ΓÇö'}
                         </span>
                       ) : (
                         <div>
@@ -514,7 +593,7 @@ const KitchenDisplayTab = ({ readOnly = false, tvMode = false }) => {
                                 Boolean(order.assignedDelivery) && !order.assignedWaiter
                               )}
                             >
-                              <option value="">👤 {t('No waiter assigned')}</option>
+                              <option value="">≡ƒæñ {t('No waiter assigned')}</option>
                               {waiters.map((waiter) => (
                                 <option key={waiter._id} value={waiter._id}>
                                   {waiter.name}
@@ -526,7 +605,7 @@ const KitchenDisplayTab = ({ readOnly = false, tvMode = false }) => {
                               {[
                                 order.assignedWaiter?.name && `${t('Waiter')}: ${order.assignedWaiter.name}`,
                                 order.assignedDelivery?.name && `${t('Delivery')}: ${order.assignedDelivery.name}`
-                              ].filter(Boolean).join(' / ') || '—'}
+                              ].filter(Boolean).join(' / ') || 'ΓÇö'}
                             </span>
                           )}
                           {canAssignStaff && (
@@ -561,17 +640,21 @@ const KitchenDisplayTab = ({ readOnly = false, tvMode = false }) => {
                             aria-label={`${t('Mark order ready')} #${getOrderNumberLabel(order.orderNumber)}`}
                           >
                             {isBusy
-                              ? `⏳ ${t('Saving…')}`
-                              : `✅ ${t(userRole === 'admin' ? 'Complete & Mark Paid' : 'Complete')}`}
+                              ? `ΓÅ│ ${t('SavingΓÇª')}`
+                              : `Γ£à ${t(userRole === 'admin' ? 'Complete & Mark Paid' : 'Complete')}`}
                           </button>
-                          {canCancelOrder && (
+                          {canCancelOrder && ['pending', 'confirmed', 'preparing', 'cooking'].includes(order.status) && (
                             <button
                               className="kds-cancel-btn"
-                              onClick={() => cancelOrder(order)}
+                              onClick={() => {
+                                setOrderToCancel(order);
+                                setCancellationReason('');
+                                setShowCancelModal(true);
+                              }}
                               disabled={isBusy}
                               aria-label={`${t('Cancel order')} #${getOrderNumberLabel(order.orderNumber)}`}
                             >
-                              ❌ {t('Cancel order')}
+                              Γ¥î {t('Cancel order')}
                             </button>
                           )}
                         </div>
@@ -584,6 +667,18 @@ const KitchenDisplayTab = ({ readOnly = false, tvMode = false }) => {
           )}
         </div>
       </div>
+      <RejectOrderModal
+        isOpen={showCancelModal}
+        onClose={() => {
+          setShowCancelModal(false);
+          setOrderToCancel(null);
+          setCancellationReason('');
+        }}
+        order={orderToCancel}
+        onConfirm={cancelOrder}
+        rejectionReason={cancellationReason}
+        setRejectionReason={setCancellationReason}
+      />
     </div>
   );
 };

@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
+﻿import React, { useCallback, useEffect, useState } from 'react';
 import { toast } from 'react-toastify';
 import { useLanguage } from '../../../context/useLanguage';
 import { expenseService } from '../../../services/api';
+import { createDemoId, getDemoSupplyChainData, updateDemoSupplyChainData } from '../../../services/supplyChainDemo';
 import Pagination from '../../../components/Pagination';
 import './ExpenseTab.css';
 
@@ -25,7 +26,7 @@ const formatDate = (value) => { if (!value) return '--'; const d = new Date(valu
 
 const emptyExpense = { category: '', description: '', amount: '', currency: 'ETB', paymentMethod: 'cash', supplier: '', receiptNumber: '', expenseDate: toInputDate(new Date()), notes: '' };
 
-const ExpenseTab = ({ readOnly = false }) => {
+const ExpenseTab = ({ readOnly = false, demoMode = false }) => {
   const { t } = useLanguage();
   const [expenses, setExpenses] = useState([]);
   const [stats, setStats] = useState({ totalAmount: 0, count: 0, approved: 0, byCategory: [], byPaymentMethod: [] });
@@ -41,6 +42,39 @@ const ExpenseTab = ({ readOnly = false }) => {
   const loadData = useCallback(async (showLoading = true) => {
     try {
       if (showLoading) setLoading(true);
+      if (demoMode) {
+        const demoExpenses = getDemoSupplyChainData().expenses;
+        const inDateRange = demoExpenses.filter((expense) => (
+          (!filters.start || expense.expenseDate.slice(0, 10) >= filters.start)
+          && (!filters.end || expense.expenseDate.slice(0, 10) <= filters.end)
+        ));
+        const filtered = inDateRange.filter((expense) => (
+          (!filters.category || expense.category === filters.category)
+          && (!filters.approved || String(expense.approved) === filters.approved)
+        ));
+        const groupBy = (field) => {
+          const groups = new Map();
+          inDateRange.forEach((expense) => {
+            const key = expense[field] || 'other';
+            const group = groups.get(key) || { _id: key, count: 0, total: 0 };
+            group.count += 1;
+            group.total += Number(expense.amount) || 0;
+            groups.set(key, group);
+          });
+          return [...groups.values()];
+        };
+        setExpenses(filtered.slice((page - 1) * 10, page * 10));
+        setTotalItems(filtered.length);
+        setStats({
+          totalAmount: inDateRange.reduce((sum, expense) => sum + (Number(expense.amount) || 0), 0),
+          count: inDateRange.length,
+          approved: inDateRange.filter((expense) => expense.approved).length,
+          byCategory: groupBy('category'),
+          byPaymentMethod: groupBy('paymentMethod')
+        });
+        setLoading(false);
+        return;
+      }
       const [expenseResponse, statsResponse] = await Promise.all([
         expenseService.getAll({ ...filters, page, limit: 10 }),
         expenseService.getStats({ start: filters.start, end: filters.end })
@@ -59,7 +93,7 @@ const ExpenseTab = ({ readOnly = false }) => {
     } finally {
       if (showLoading) setLoading(false);
     }
-  }, [filters, page, t]);
+  }, [demoMode, filters, page, t]);
 
   useEffect(() => { loadData(); }, [loadData]);
 
@@ -80,6 +114,24 @@ const ExpenseTab = ({ readOnly = false }) => {
     try {
       setSubmitting(true);
       const payload = { ...form, amount: Number(form.amount) };
+      if (demoMode) {
+        updateDemoSupplyChainData((data) => {
+          const existingExpense = data.expenses.find((expense) => expense._id === editingId);
+          const nextExpense = {
+            ...payload,
+            _id: editingId || createDemoId('expense'),
+            approved: existingExpense ? existingExpense.approved : false
+          };
+          data.expenses = editingId
+            ? data.expenses.map((expense) => (expense._id === editingId ? nextExpense : expense))
+            : [nextExpense, ...data.expenses];
+          return data;
+        });
+        toast.success(t(editingId ? 'Expense updated' : 'Expense added'));
+        resetForm();
+        loadData(false);
+        return;
+      }
       if (editingId) {
         await expenseService.update(editingId, payload);
         toast.success(t('Expense updated'));
@@ -115,6 +167,17 @@ const ExpenseTab = ({ readOnly = false }) => {
 
   const handleApprove = async (id) => {
     if (readOnly) return;
+    if (demoMode) {
+      updateDemoSupplyChainData((data) => {
+        data.expenses = data.expenses.map((expense) => (
+          expense._id === id ? { ...expense, approved: true } : expense
+        ));
+        return data;
+      });
+      toast.success(t('Expense approved'));
+      loadData(false);
+      return;
+    }
     try {
       await expenseService.approve(id);
       toast.success(t('Expense approved'));
@@ -127,6 +190,17 @@ const ExpenseTab = ({ readOnly = false }) => {
   const handleDelete = async (id) => {
     if (readOnly) return;
     if (!window.confirm(t('Delete this expense?'))) return;
+    if (demoMode) {
+      setDeletingId(id);
+      updateDemoSupplyChainData((data) => {
+        data.expenses = data.expenses.filter((expense) => expense._id !== id);
+        return data;
+      });
+      toast.success(t('Expense deleted'));
+      loadData(false);
+      setDeletingId(null);
+      return;
+    }
     try {
       setDeletingId(id);
       await expenseService.delete(id);
@@ -270,7 +344,7 @@ const ExpenseTab = ({ readOnly = false }) => {
                 <td className="expense-amount">ETB {CURRENCY.format(expense.amount)}</td>
                 <td>{t(expense.paymentMethod?.replace('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase()))}</td>
                 <td>{expense.supplier || '-'}</td>
-                <td><span className={`expense-status ${expense.approved ? 'approved' : 'pending'}`}>{expense.approved ? `✓ ${t('Approved')}` : `⏳ ${t('Pending')}`}</span></td>
+                <td><span className={`expense-status ${expense.approved ? 'approved' : 'pending'}`}>{expense.approved ? `Γ£ô ${t('Approved')}` : `ΓÅ│ ${t('Pending')}`}</span></td>
                 {!readOnly && <td>
                   <div className="expense-actions">
                     {!expense.approved && (
@@ -304,7 +378,7 @@ const ExpenseTab = ({ readOnly = false }) => {
               <div key={row._id} className="breakdown-item">
                 <div className="breakdown-header">
                   <span className="breakdown-name">{t(CATEGORY_LABELS[row._id] || row._id)}</span>
-                  <span className="breakdown-stats"><strong>{row.count}</strong> {t('entries')} · ETB {CURRENCY.format(row.total)}</span>
+                  <span className="breakdown-stats"><strong>{row.count}</strong> {t('entries')} ┬╖ ETB {CURRENCY.format(row.total)}</span>
                 </div>
               </div>
             ))}
@@ -320,7 +394,7 @@ const ExpenseTab = ({ readOnly = false }) => {
               <div key={row._id} className="breakdown-item">
                 <div className="breakdown-header">
                   <span className="breakdown-name">{t(row._id.replace('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase()))}</span>
-                  <span className="breakdown-stats"><strong>{row.count}</strong> {t('entries')} · ETB {CURRENCY.format(row.total)}</span>
+                  <span className="breakdown-stats"><strong>{row.count}</strong> {t('entries')} ┬╖ ETB {CURRENCY.format(row.total)}</span>
                 </div>
               </div>
             ))}

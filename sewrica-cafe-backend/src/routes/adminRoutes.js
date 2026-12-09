@@ -1,4 +1,4 @@
-// src/routes/adminRoutes.js
+﻿// src/routes/adminRoutes.js
 const express = require('express');
 const router = express.Router();
 const MenuItem = require('../models/MenuItem');
@@ -6,14 +6,20 @@ const Order = require('../models/Order');
 const User = require('../models/User');
 const PDFDocument = require('pdfkit');
 const { protect, adminOnly } = require('../middleware/authMiddleware');
+const { requirePagePermission } = require('../middleware/roleMiddleware');
 const bcrypt = require('bcryptjs');
-const { isValidObjectId } = require('../utils/ids');
+const { isValidObjectId } = require('../models/documentModel');
 const { getUnifiedReport, buildCsv, buildPdf } = require('../services/reportService');
 
 
-// Protect all admin routes - only admins can access
+// Protect admin routes; read-only reports are available to roles with report access.
 router.use(protect);
-router.use(adminOnly);
+router.use((req, res, next) => {
+  if (req.method === 'GET' && req.path.startsWith('/reports/')) {
+    return requirePagePermission('adminReports', 'read')(req, res, next);
+  }
+  return adminOnly(req, res, next);
+});
 
 // ========== STAFF MANAGEMENT ==========
 
@@ -202,7 +208,7 @@ router.post('/orders/:orderId/assign-chef', async (req, res) => {
     const { orderId } = req.params;
     const { chefId, notes } = req.body;
 
-    console.log('👨‍🍳 Assigning chef to order:', orderId);
+    console.log('≡ƒæ¿ΓÇì≡ƒì│ Assigning chef to order:', orderId);
     console.log('   Chef ID:', chefId);
     console.log('   Notes:', notes);
 
@@ -259,6 +265,12 @@ router.post('/orders/:orderId/assign-chef', async (req, res) => {
         orderNumber: order.dailyOrderNumber || order.orderNumber,
         chefName: chef.name
       });
+      io.to('staff-admin').emit('staff-task-assigned', {
+        orderId: order._id,
+        orderNumber: order.dailyOrderNumber || order.orderNumber,
+        role: 'chef',
+        staffName: chef.name
+      });
     }
 
     res.json({
@@ -267,7 +279,7 @@ router.post('/orders/:orderId/assign-chef', async (req, res) => {
       order
     });
   } catch (error) {
-    console.error('❌ Assign chef error:', error);
+    console.error('Γ¥î Assign chef error:', error);
     res.status(500).json({ 
       success: false, 
       message: 'Failed to assign chef',
@@ -346,6 +358,12 @@ router.post('/orders/:orderId/assign-delivery', async (req, res) => {
           items: order.items.map(item => ({ name: item.name, quantity: item.quantity })),
           assignedAt: order.assignedAt.delivery
         });
+        io.to('staff-admin').emit('staff-task-assigned', {
+          orderId: order._id,
+          orderNumber: order.dailyOrderNumber || order.orderNumber,
+          role: 'delivery',
+          staffName: delivery.name
+        });
       }
 
       io.to('staff-admin').to('staff-cashier').emit('order-updated', {
@@ -361,7 +379,7 @@ router.post('/orders/:orderId/assign-delivery', async (req, res) => {
       order
     });
   } catch (error) {
-    console.error('❌ Assign delivery error:', error);
+    console.error('Γ¥î Assign delivery error:', error);
     res.status(500).json({ 
       success: false, 
       message: 'Failed to assign delivery',
@@ -418,6 +436,12 @@ router.post('/orders/:orderId/assign-waiter', async (req, res) => {
           orderNumber: order.dailyOrderNumber || order.orderNumber,
           waiterName: waiter.name
         });
+        io.to('staff-admin').emit('staff-task-assigned', {
+          orderId: order._id,
+          orderNumber: order.dailyOrderNumber || order.orderNumber,
+          role: 'waiter',
+          staffName: waiter.name
+        });
       }
       io.to('staff-admin').to('staff-cashier').emit('order-updated', {
         orderId: order._id,
@@ -451,11 +475,25 @@ router.get('/stats', async (req, res) => {
     const pendingOrders = await Order.countDocuments({ status: 'pending' });
     const totalMenuItems = await MenuItem.countDocuments();
     const totalUsers = await User.countDocuments();
-    
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
+
+    const businessTimeZone = 'Africa/Addis_Ababa';
+    const dateParts = Object.fromEntries(
+      new Intl.DateTimeFormat('en-US', {
+        timeZone: businessTimeZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).formatToParts(new Date()).map(part => [part.type, part.value])
+    );
+    const businessDayStart = new Date(Date.UTC(
+      Number(dateParts.year),
+      Number(dateParts.month) - 1,
+      Number(dateParts.day)
+    ) - (3 * 60 * 60 * 1000));
+    const dayInMilliseconds = 24 * 60 * 60 * 1000;
+    const today = businessDayStart;
+    const tomorrow = new Date(today.getTime() + dayInMilliseconds);
+    const sevenDaysAgo = new Date(today.getTime() - (6 * dayInMilliseconds));
     
     const todayOrders = await Order.countDocuments({
       createdAt: { $gte: today, $lt: tomorrow }
@@ -470,6 +508,88 @@ router.get('/stats', async (req, res) => {
       },
       { $group: { _id: null, total: { $sum: '$totalAmount' } } }
     ]);
+    const [dailyTrendResults, orderStatusResults, topMenuItems] = await Promise.all([
+      Order.aggregate([
+        { $match: { createdAt: { $gte: sevenDaysAgo, $lt: tomorrow } } },
+        {
+          $group: {
+            _id: {
+              $dateToString: {
+                format: '%Y-%m-%d',
+                date: '$createdAt',
+                timezone: businessTimeZone
+              }
+            },
+            orders: { $sum: 1 },
+            deliveredRevenue: {
+              $sum: {
+                $cond: [
+                  { $eq: ['$status', 'delivered'] },
+                  { $ifNull: ['$totalAmount', 0] },
+                  0
+                ]
+              }
+            }
+          }
+        },
+        { $sort: { _id: 1 } }
+      ]),
+      Order.aggregate([
+        {
+          $group: {
+            _id: { $ifNull: ['$status', 'unknown'] },
+            count: { $sum: 1 }
+          }
+        },
+        { $sort: { _id: 1 } }
+      ]),
+      Order.aggregate([
+        { $match: { status: 'delivered' } },
+        { $unwind: '$items' },
+        {
+          $group: {
+            _id: { $ifNull: ['$items.menuItem', '$items.name'] },
+            name: { $first: { $ifNull: ['$items.name', 'Menu item'] } },
+            unitsSold: { $sum: { $ifNull: ['$items.quantity', 0] } },
+            revenue: {
+              $sum: {
+                $multiply: [
+                  { $ifNull: ['$items.price', 0] },
+                  { $ifNull: ['$items.quantity', 0] }
+                ]
+              }
+            }
+          }
+        },
+        { $sort: { revenue: -1, unitsSold: -1 } },
+        { $limit: 6 },
+        {
+          $project: {
+            _id: 0,
+            name: 1,
+            unitsSold: 1,
+            revenue: { $round: ['$revenue', 2] }
+          }
+        }
+      ])
+    ]);
+
+    const dailyTrendByDate = new Map(dailyTrendResults.map(row => [row._id, row]));
+    const dailyTrends = Array.from({ length: 7 }, (_, index) => {
+      const date = new Date(sevenDaysAgo.getTime() + (index * dayInMilliseconds));
+      const dateKey = new Intl.DateTimeFormat('en-CA', {
+        timeZone: businessTimeZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).format(date);
+      const dayData = dailyTrendByDate.get(dateKey);
+      return {
+        date: dateKey,
+        orders: dayData?.orders || 0,
+        deliveredRevenue: dayData?.deliveredRevenue || 0
+      };
+    });
 
     res.json({
       totalOrders,
@@ -478,7 +598,13 @@ router.get('/stats', async (req, res) => {
       totalMenuItems,
       totalUsers,
       todayOrders,
-      todayRevenue: todayRevenueResult[0]?.total || 0
+      todayRevenue: todayRevenueResult[0]?.total || 0,
+      dailyTrends,
+      orderStatusBreakdown: orderStatusResults.map(row => ({
+        status: row._id,
+        count: row.count
+      })),
+      topMenuItems
     });
   } catch (error) {
     console.error('Stats error:', error);
@@ -686,7 +812,7 @@ router.get('/reports/export', async (req, res) => {
   }
 });
 
-// @desc    Staff performance report — revenue and orders per staff member
+// @desc    Staff performance report ΓÇö revenue and orders per staff member
 // @route   GET /api/admin/reports/staff-performance
 router.get('/reports/staff-performance', async (req, res) => {
   try {
@@ -753,7 +879,7 @@ router.get('/reports/staff-performance', async (req, res) => {
   }
 });
 
-// @desc    Item performance report — units sold and revenue per menu item
+// @desc    Item performance report ΓÇö units sold and revenue per menu item
 // @route   GET /api/admin/reports/item-performance
 router.get('/reports/item-performance', async (req, res) => {
   try {
@@ -833,9 +959,9 @@ router.get('/reports/export', async (req, res) => {
     } else {
       const staffFilter = staffId && isValidObjectId(staffId)
         ? { $or: [
-            { processedBy: staffId },
-            { assignedChef: staffId },
-            { assignedDelivery: staffId }
+            { processedBy: String(staffId) },
+            { assignedChef: String(staffId) },
+            { assignedDelivery: String(staffId) }
           ] }
         : {};
 
@@ -950,7 +1076,7 @@ router.get('/reports/staff/:staffId', async (req, res) => {
       return res.status(400).json({ success: false, message: 'Invalid staff ID' });
     }
 
-    const staffObjId = staffId;
+    const staffObjId = String(staffId);
     const dateMatch = Object.keys(range).length ? { createdAt: range } : {};
 
     let staffInfo = null, orders = [], items = [];

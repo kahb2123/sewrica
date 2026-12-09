@@ -1,4 +1,4 @@
-// src/pages/admin/tabs/OrdersTab.jsx
+﻿// src/pages/admin/tabs/OrdersTab.jsx
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
@@ -27,6 +27,20 @@ const getCafeDateKey = (value) => {
     return result;
   }, {});
   return `${parts.year}-${parts.month}-${parts.day}`;
+};
+
+const CancellationNote = ({ order }) => {
+  if (order.status !== 'cancelled') return null;
+  const cancellation = [...(order.statusHistory || [])]
+    .reverse()
+    .find((entry) => entry.status === 'cancelled' && entry.notes?.trim());
+  if (!cancellation) return null;
+
+  return (
+    <div className="order-cancellation-note" role="note">
+      <strong>Cancellation reason:</strong> {cancellation.notes}
+    </div>
+  );
 };
 
 const OrdersTab = () => {
@@ -78,10 +92,10 @@ const OrdersTab = () => {
   const fetchOrders = async () => {
     try {
       setLoading(true);
-      console.log('📦 Fetching orders with filter:', filter);
+      console.log('≡ƒôª Fetching orders with filter:', filter);
       
       const response = await adminService.getAllOrders(filter);
-      console.log('📦 Orders response:', response);
+      console.log('≡ƒôª Orders response:', response);
       
       // Handle different response formats
       let ordersData = [];
@@ -93,7 +107,7 @@ const OrdersTab = () => {
         ordersData = response.data;
       }
       
-      console.log('📦 Setting orders:', ordersData.length);
+      console.log('≡ƒôª Setting orders:', ordersData.length);
       setOrders(ordersData);
       
     } catch (error) {
@@ -143,12 +157,17 @@ const OrdersTab = () => {
 
   const handleRejectOrder = async () => {
     if (!selectedOrder) return;
+    const reason = rejectionReason.trim();
+    if (!reason) {
+      toast.error('Cancellation reason is required');
+      return;
+    }
     
     try {
       await adminService.updateOrderStatus(
         selectedOrder._id, 
         'cancelled', 
-        rejectionReason || 'Order rejected by admin'
+        reason
       );
       toast.info('Order rejected');
       setShowRejectModal(false);
@@ -501,13 +520,14 @@ const OrdersTab = () => {
               
               <div className="order-card-body">
                 <div className="customer-info">
-                  <p><strong>👤 Customer:</strong> {order.orderName || order.customerName || order.customer?.name || 'Guest'}</p>
-                  <p><strong>📞 Phone:</strong> {order.customerPhone || order.customer?.phone || 'N/A'}</p>
-                  <p><strong>💰 Total:</strong> ETB {order.totalAmount}</p>
+                  <p><strong>≡ƒæñ Customer:</strong> {order.orderName || order.customerName || order.customer?.name || 'Guest'}</p>
+                  <p><strong>≡ƒô₧ Phone:</strong> {order.customerPhone || order.customer?.phone || 'N/A'}</p>
+                  <p><strong>≡ƒÆ░ Total:</strong> ETB {order.totalAmount}</p>
                 </div>
+                <CancellationNote order={order} />
 
                 <div className="assignment-info">
-                  <h4>👨‍🍳 Staff Assignments</h4>
+                  <h4>≡ƒæ¿ΓÇì≡ƒì│ Staff Assignments</h4>
                   <div className="assignment-details">
                     <div className="assignment-row">
                       <div className="assignment-current">
@@ -523,7 +543,7 @@ const OrdersTab = () => {
                           disabled={Boolean(order.assignedChef) || order.status !== 'pending'}
                           className="quick-assign-select"
                         >
-                          <option value="">👨‍🍳 Assign Chef</option>
+                          <option value="">≡ƒæ¿ΓÇì≡ƒì│ Assign Chef</option>
                           {availableChefs.map(chef => (
                             <option key={chef._id} value={chef._id}>{chef.name}</option>
                           ))}
@@ -546,7 +566,7 @@ const OrdersTab = () => {
                           className="quick-assign-select"
                         >
                           <option value="">
-                            {order.assignedDelivery ? 'Delivery assigned' : order.assignedWaiter ? 'Unassign Waiter' : '🧑‍🍽️ Assign Waiter'}
+                            {order.assignedDelivery ? 'Delivery assigned' : order.assignedWaiter ? 'Unassign Waiter' : '≡ƒºæΓÇì≡ƒì╜∩╕Å Assign Waiter'}
                           </option>
                           {availableWaiters.map((waiter) => (
                             <option key={waiter._id} value={waiter._id}>{waiter.name}</option>
@@ -569,7 +589,7 @@ const OrdersTab = () => {
                           disabled={Boolean(order.assignedDelivery) || order.status !== 'ready'}
                           className="quick-assign-select"
                         >
-                          <option value="">🚚 Assign Delivery</option>
+                          <option value="">≡ƒÜÜ Assign Delivery</option>
                           {availableDelivery.map(delivery => (
                             <option key={delivery._id} value={delivery._id}>{delivery.name}</option>
                           ))}
@@ -593,12 +613,12 @@ const OrdersTab = () => {
               <div className="order-card-footer">
                 {['pending', 'confirmed', 'preparing', 'cooking'].includes(order.status) && (
                   <div className="accept-reject-buttons">
-                    <div className="workflow-note">Orders can be rejected until the kitchen marks them ready.</div>
+                    <div className="workflow-note">Orders can be cancelled until the kitchen marks them ready.</div>
                     <button onClick={() => {
                       setSelectedOrder(order);
                       setShowRejectModal(true);
                     }} className="btn-reject">
-                      ✗ Reject Order
+                      Γ£ù Cancel Order
                     </button>
                   </div>
                 )}
@@ -627,14 +647,14 @@ const OrdersTab = () => {
                     onClick={() => handleAssignChefClick(order)}
                     disabled={order.status === 'ready' || order.status === 'out-for-delivery' || order.status === 'delivered'}
                   >
-                    {order.assignedChef ? '🔄 Reassign Chef' : '👨‍🍳 Assign Chef'}
+                    {order.assignedChef ? '≡ƒöä Reassign Chef' : '≡ƒæ¿ΓÇì≡ƒì│ Assign Chef'}
                   </button>
                   <button 
                     className="btn-assign-delivery"
                     onClick={() => handleAssignDeliveryClick(order)}
                     disabled={order.status === 'delivered'}
                   >
-                    {order.assignedDelivery ? '🔄 Reassign Delivery' : '🚚 Assign Delivery'}
+                    {order.assignedDelivery ? '≡ƒöä Reassign Delivery' : '≡ƒÜÜ Assign Delivery'}
                   </button>
                   <button
                     className="btn-assign-both"
@@ -647,13 +667,13 @@ const OrdersTab = () => {
                     }}
                     disabled={order.status === 'delivered'}
                   >
-                    👥 Assign Staff
+                    ≡ƒæÑ Assign Staff
                   </button>
                 </div>
 
                 {order.paymentMethod === 'cash' && order.paymentStatus !== 'completed' && (
                   <button className="btn-cash-payment" onClick={() => handleCashPaymentClick(order)}>
-                    💵 Process Cash Payment
+                    ≡ƒÆ╡ Process Cash Payment
                   </button>
                 )}
               </div>
@@ -681,7 +701,7 @@ const OrdersTab = () => {
           setRejectionReason('');
         }}
         order={selectedOrder}
-        onReject={handleRejectOrder}
+        onConfirm={handleRejectOrder}
         rejectionReason={rejectionReason}
         setRejectionReason={setRejectionReason}
       />

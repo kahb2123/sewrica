@@ -1,4 +1,4 @@
-// src/pages/admin/AdminDashboard.jsx
+﻿// src/pages/admin/AdminDashboard.jsx
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -17,8 +17,8 @@ import OverviewTab from './tabs/OverviewTab';
 import OrdersTab from './tabs/OrdersTab';
 import StaffTab from './tabs/StaffTab';
 import MenuTab from './tabs/MenuTab';
+import MaterialTab from './tabs/MaterialTab';
 import StockTab from './tabs/StockTab';
-import ExpenseTab from './tabs/ExpenseTab';
 import ReportsTab from './tabs/ReportsTab';
 import UsersTab from './tabs/UsersTab';
 import LotteryTab from './tabs/LotteryTab';
@@ -32,8 +32,8 @@ const ADMIN_TAB_IDS = new Set([
   'kitchen',
   'staff',
   'menu',
+  'materials',
   'stock',
-  'expenses',
   'reports',
   'users',
   'lottery',
@@ -58,6 +58,7 @@ const AdminDashboard = () => {
     isTvMode ? 'kitchen' : getAdminTabFromSearch(location.search)
   );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   
   const [stats, setStats] = useState({
     totalOrders: 0,
@@ -93,32 +94,32 @@ const AdminDashboard = () => {
 
   // Check if user is admin - FIXED
   useEffect(() => {
-    console.log('🔐 AdminDashboard - Checking user:', user);
-    console.log('🔐 AdminDashboard - isAuthenticated:', isAuthenticated);
+    console.log('≡ƒöÉ AdminDashboard - Checking user:', user);
+    console.log('≡ƒöÉ AdminDashboard - isAuthenticated:', isAuthenticated);
     
     // Wait for auth to initialize
     if (!isAuthenticated) {
-      console.log('❌ Not authenticated, redirecting to login');
+      console.log('Γ¥î Not authenticated, redirecting to login');
       navigate('/login');
       return;
     }
     
     // Check if user exists and is admin
     if (!user) {
-      console.log('❌ No user data, redirecting to login');
+      console.log('Γ¥î No user data, redirecting to login');
       navigate('/login');
       return;
     }
     
     // Check if user has admin dashboard access
     if (!hasAdminDashboardAccess) {
-      console.log('❌ User cannot access admin dashboard. Role:', user.role);
+      console.log('Γ¥î User cannot access admin dashboard. Role:', user.role);
       toast.error('Admin access required');
       navigate('/');
       return;
     }
     
-    console.log('✅ Admin access granted');
+    console.log('Γ£à Admin access granted');
     if (isTvMode) {
       setLoading(false);
       return;
@@ -148,12 +149,12 @@ const AdminDashboard = () => {
   const fetchDashboardStats = async () => {
     try {
       setLoading(true);
-      console.log('🔍 Fetching stats from API...');
+      console.log('≡ƒöì Fetching stats from API...');
       const data = await adminService.getStats();
-      console.log('✅ Stats received from API:', data);
+      console.log('Γ£à Stats received from API:', data);
       setStats(data);
     } catch (error) {
-      console.error('❌ API Error:', error);
+      console.error('Γ¥î API Error:', error);
       
       // Only show warning in development
       if (import.meta.env.DEV) {
@@ -197,10 +198,10 @@ const renderContent = () => {
         return <StaffTab />;
       case 'menu':
         return <MenuTab />;
+      case 'materials':
+        return <MaterialTab />;
       case 'stock':
         return <StockTab />;
-      case 'expenses':
-        return <ExpenseTab />;
       case 'reports':
         return <ReportsTab />;
       case 'users':
@@ -226,13 +227,13 @@ const renderContent = () => {
   }
 
   return (
-    <div className={`admin-dashboard ${isTvMode ? 'tv-mode' : ''}`}>
+    <div className={`admin-dashboard ${isTvMode ? 'tv-mode' : ''} ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
       {!isTvMode && (
         <button
           className="mobile-menu-toggle"
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
         >
-          {mobileMenuOpen ? '✕' : '☰'}
+          {mobileMenuOpen ? 'Γ£ò' : 'Γÿ░'}
         </button>
       )}
 
@@ -241,6 +242,8 @@ const renderContent = () => {
           activeTab={activeTab}
           onMenuClick={handleMenuClick}
           mobileMenuOpen={mobileMenuOpen}
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={() => setSidebarCollapsed((collapsed) => !collapsed)}
           user={user}
           onClose={() => setMobileMenuOpen(false)}
         />

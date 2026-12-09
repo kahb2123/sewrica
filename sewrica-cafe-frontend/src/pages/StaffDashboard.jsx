@@ -1,8 +1,8 @@
-// src/pages/StaffDashboard.jsx
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+﻿// src/pages/StaffDashboard.jsx
+import React, { useState, useEffect, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { authService, staffService, PERMISSIONS } from '../services/api';
+import { staffService, PERMISSIONS } from '../services/api';
 import { useSocket } from '../context/SocketContext';
 import { useLanguage } from '../context/useLanguage';
 import StaffTaskCard from '../components/StaffTaskCard';
@@ -11,7 +11,11 @@ import usePagination from '../hooks/usePagination';
 import KitchenDisplayTab from './admin/tabs/KitchenDisplayTab';
 import StockTab from './admin/tabs/StockTab';
 import ExpenseTab from './admin/tabs/ExpenseTab';
+import MaterialTab from './admin/tabs/MaterialTab';
+import ReportsTab from './admin/tabs/ReportsTab';
 import StaffOrderEntry from './staff/StaffOrderEntry';
+import StaffProfile from './staff/StaffProfile';
+import MaterialMenu from './staff/MaterialMenu';
 import { toast } from 'react-toastify';
 import scrollToPageTop from '../utils/scrollToPageTop';
 import './StaffDashboard.css';
@@ -113,7 +117,7 @@ const groupOrdersByLocation = (orders, role, completed = false) => {
 };
 
 const StaffDashboard = () => {
-  const { user, logout, updateUser, hasRole, canReadPage, canWritePage } = useAuth();
+  const { user, logout, hasRole, canReadPage, canWritePage } = useAuth();
   const { t } = useLanguage();
   const location = useLocation();
   const navigate = useNavigate();
@@ -131,65 +135,6 @@ const StaffDashboard = () => {
     pendingTasks: 0
   });
   const [dailySummary, setDailySummary] = useState(null);
-  const [showAccountSettings, setShowAccountSettings] = useState(false);
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmNewPassword, setConfirmNewPassword] = useState('');
-  const [savingPassword, setSavingPassword] = useState(false);
-  const [uploadingProfileImage, setUploadingProfileImage] = useState(false);
-  const profileImageInput = useRef(null);
-
-  const handleProfileImageChange = async (event) => {
-    const image = event.target.files?.[0];
-    event.target.value = '';
-    if (!image) return;
-
-    if (!image.type.startsWith('image/')) {
-      toast.error(t('Please select an image file'));
-      return;
-    }
-    if (image.size > 5 * 1024 * 1024) {
-      toast.error(t('Profile image must be 5MB or smaller'));
-      return;
-    }
-
-    setUploadingProfileImage(true);
-    try {
-      const response = await authService.uploadProfileImage(image);
-      updateUser({ profileImageUrl: response.profileImageUrl });
-      toast.success(t('Profile picture updated'));
-    } catch (error) {
-      toast.error(error.message || t('Failed to upload profile picture'));
-    } finally {
-      setUploadingProfileImage(false);
-    }
-  };
-
-  const handleChangePassword = async (event) => {
-    event.preventDefault();
-    if (newPassword !== confirmNewPassword) {
-      toast.error(t('New passwords do not match'));
-      return;
-    }
-    if (newPassword.length < 8) {
-      toast.error(t('New password must be at least 8 characters long'));
-      return;
-    }
-
-    setSavingPassword(true);
-    try {
-      const response = await authService.changePassword(currentPassword, newPassword);
-      toast.success(response.message || t('Password changed successfully'));
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmNewPassword('');
-      setShowAccountSettings(false);
-    } catch (error) {
-      toast.error(error.message || t('Failed to change password'));
-    } finally {
-      setSavingPassword(false);
-    }
-  };
 
   const handleTabChange = (tab) => {
     if (tab !== activeTab) {
@@ -342,7 +287,7 @@ const StaffDashboard = () => {
         } catch (summaryError) {
           console.error('Error fetching daily task summary:', summaryError);
           setDailySummary(null);
-          toast.warning(summaryError.message || 'Failed to load today’s completed order totals');
+          toast.warning(summaryError.message || 'Failed to load todayΓÇÖs completed order totals');
         }
       } else {
         setDailySummary(null);
@@ -425,15 +370,15 @@ const StaffDashboard = () => {
     switch(role) {
       case 'cook':
       case 'chef':
-        return '👨‍🍳';
+        return '≡ƒæ¿ΓÇì≡ƒì│';
       case 'delivery':
-        return '🚚';
+        return '≡ƒÜÜ';
       case 'cashier':
-        return '💰';
+        return '≡ƒÆ░';
       case 'waiter':
-        return '🧑‍🍽️';
+        return '≡ƒºæΓÇì≡ƒì╜∩╕Å';
       default:
-        return '👤';
+        return '≡ƒæñ';
     }
   };
 
@@ -476,21 +421,31 @@ const StaffDashboard = () => {
 
   const getNavTabs = () => {
     const tabs = [];
-    if (canReadPage('staffOrderEntry')) {
-      tabs.push({ id: 'order-entry', label: t('New Order'), icon: '🧾' });
+    if (canReadPage('staffOrderEntry') && !hasRole('cashier')) {
+      tabs.push({ id: 'order-entry', label: t('New Order'), icon: '≡ƒº╛' });
     }
     if (canReadPage('staffDashboard')) {
-      tabs.push({ id: 'tasks', label: t('My Tasks'), icon: '📋' });
+      tabs.push({ id: 'tasks', label: t('My Tasks'), icon: '≡ƒôï' });
     }
     if (canReadPage('staffOrdersCooking')) {
-      tabs.push({ id: 'kitchen', label: t('Kitchen Display'), icon: '🍳' });
+      tabs.push({ id: 'kitchen', label: t('Kitchen Display'), icon: '≡ƒì│' });
     }
     if (canReadPage('adminIngredients')) {
-      tabs.push({ id: 'stock', label: t('Stock In/Out'), icon: '🔄' });
+      tabs.push({ id: 'stock', label: t('Inventory & Finance'), icon: '≡ƒöä' });
     }
     if (canReadPage('adminExpenses')) {
-      tabs.push({ id: 'expenses', label: t('Expenses'), icon: '💸' });
+      tabs.push({ id: 'expenses', label: t('Expenses'), icon: '≡ƒÆ╕' });
     }
+    if (canReadPage('adminReports')) {
+      tabs.push({ id: 'reports', label: t('Reports'), icon: '≡ƒôê' });
+    }
+    if ((canReadPage('adminMaterials') || hasRole('cashier')) && !hasRole('delivery')) {
+      tabs.push({ id: 'materials', label: t('Material Display'), icon: '≡ƒôª' });
+    }
+    if (hasRole('delivery')) {
+      tabs.push({ id: 'materials', label: t('Materials'), icon: '≡ƒôª' });
+    }
+    tabs.push({ id: 'profile', label: t('My Profile'), icon: '≡ƒæñ' });
     return tabs;
   };
 
@@ -545,26 +500,11 @@ const StaffDashboard = () => {
     <div className={`staff-dashboard ${isTvMode ? 'tv-mode' : ''}`}>
       {!isTvMode && <div className="dashboard-header">
         <div className="header-left">
-          <button
-            type="button"
-            className="staff-avatar-large"
-            onClick={() => profileImageInput.current?.click()}
-            disabled={uploadingProfileImage}
-            aria-label={t('Upload profile picture')}
-            title={t('Upload profile picture')}
-          >
-            {user?.profileImageUrl
-              ? <img src={user.profileImageUrl} alt="" />
+          <div className="staff-avatar-large">
+            {user?.profilePicture
+              ? <img src={user.profilePicture} alt={`${user.name}'s profile`} />
               : getRoleIcon()}
-            <span className="staff-avatar-edit">{uploadingProfileImage ? '…' : '📷'}</span>
-          </button>
-          <input
-            ref={profileImageInput}
-            className="staff-profile-image-input"
-            type="file"
-            accept="image/jpeg,image/png,image/gif,image/webp"
-            onChange={handleProfileImageChange}
-          />
+          </div>
           <div className="staff-info">
             <h1>{t('Welcome')}, {user?.name || t('Staff')}!</h1>
             <p className="role-badge">{getRoleTitle()}</p>
@@ -572,11 +512,8 @@ const StaffDashboard = () => {
           </div>
         </div>
         <div className="header-right">
-          <button className="account-settings-btn" onClick={() => setShowAccountSettings(true)}>
-            ⚙️ {t('Account settings')}
-          </button>
           <button className="logout-btn" onClick={logout}>
-            🚪 {t('Logout')}
+            ≡ƒÜ¬ {t('Logout')}
           </button>
         </div>
       </div>}
@@ -601,25 +538,27 @@ const StaffDashboard = () => {
           <StaffOrderEntry />
         )}
 
+        {activeTab === 'profile' && <StaffProfile />}
+
         {activeTab === 'tasks' && (
           <>
             <div className="stats-grid">
               <div className="stat-card">
-                <div className="stat-icon">📋</div>
+                <div className="stat-icon">≡ƒôï</div>
                 <div className="stat-details">
                   <h3>{t("Today's Tasks")}</h3>
                   <p className="stat-number">{stats.todayTasks}</p>
                 </div>
               </div>
               <div className="stat-card">
-                <div className="stat-icon">✅</div>
+                <div className="stat-icon">Γ£à</div>
                 <div className="stat-details">
                   <h3>{t('Completed Today')}</h3>
                   <p className="stat-number">{stats.completedToday}</p>
                 </div>
               </div>
               <div className="stat-card">
-                <div className="stat-icon">⏳</div>
+                <div className="stat-icon">ΓÅ│</div>
                 <div className="stat-details">
                   <h3>{t('Pending')}</h3>
                   <p className="stat-number">{stats.pendingTasks}</p>
@@ -628,14 +567,14 @@ const StaffDashboard = () => {
               {(user?.role?.toLowerCase() === 'waiter' || user?.role?.toLowerCase() === 'delivery') && (
                 <>
                   <div className="stat-card">
-                    <div className="stat-icon">🧾</div>
+                    <div className="stat-icon">≡ƒº╛</div>
                     <div className="stat-details">
                       <h3>{t('Completed orders today')}</h3>
                       <p className="stat-number">{dailySummary?.completedOrders || 0}</p>
                     </div>
                   </div>
                   <div className="stat-card">
-                    <div className="stat-icon">💵</div>
+                    <div className="stat-icon">≡ƒÆ╡</div>
                     <div className="stat-details">
                       <h3>{t('Order revenue today')}</h3>
                       <p className="stat-number">ETB {Number(dailySummary?.totalRevenue || 0).toFixed(2)}</p>
@@ -707,7 +646,7 @@ const StaffDashboard = () => {
                         ))
                       ) : (
                         <div className="empty-state">
-                          <div className="empty-icon">🎉</div>
+                          <div className="empty-icon">≡ƒÄë</div>
                           <h3>{t('No Active Tasks')}</h3>
                           <p>{getRoleSpecificMessage()}</p>
                         </div>
@@ -762,7 +701,7 @@ const StaffDashboard = () => {
                         </div>
                       ) : (
                         <div className="empty-state">
-                          <div className="empty-icon">📭</div>
+                          <div className="empty-icon">≡ƒô¡</div>
                           <h3>{t('No Completed Tasks')}</h3>
                           <p>{t('Your completed tasks will appear here')}</p>
                         </div>
@@ -796,94 +735,27 @@ const StaffDashboard = () => {
           </div>
         )}
 
+        {activeTab === 'reports' && canReadPage('adminReports') && (
+          <ReportsTab />
+        )}
+
+        {activeTab === 'materials' && hasRole('delivery') && (
+          <div className="page-wrapper">
+            <MaterialMenu />
+          </div>
+        )}
+
+        {activeTab === 'materials' && (canReadPage('adminMaterials') || hasRole('cashier')) && !hasRole('delivery') && (
+          <div className="page-wrapper">
+            <MaterialTab readOnly />
+          </div>
+        )}
+
       </div>
 
       {!isTvMode && (
         <div className={`connection-status ${connected ? 'connected' : 'disconnected'}`}>
-          {connected ? '🟢 Connected' : '🔴 Reconnecting...'}
-        </div>
-      )}
-
-      {showAccountSettings && (
-        <div className="account-settings-backdrop" onMouseDown={(event) => {
-          if (event.target === event.currentTarget && !savingPassword) setShowAccountSettings(false);
-        }}>
-          <section
-            className="account-settings-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="account-settings-title"
-          >
-            <div className="account-settings-heading">
-              <h2 id="account-settings-title">{t('Account settings')}</h2>
-              <button
-                type="button"
-                className="account-settings-close"
-                onClick={() => setShowAccountSettings(false)}
-                aria-label={t('Close')}
-                disabled={savingPassword}
-              >
-                ×
-              </button>
-            </div>
-
-            <div className="profile-picture-setting">
-              {user?.profileImageUrl
-                ? <img src={user.profileImageUrl} alt={t('Profile')} />
-                : <span>{getRoleIcon()}</span>}
-              <div>
-                <strong>{t('Profile picture')}</strong>
-                <p>{t('Upload a JPG, PNG, GIF, or WebP image up to 5MB.')}</p>
-                <button
-                  type="button"
-                  className="account-settings-secondary"
-                  onClick={() => profileImageInput.current?.click()}
-                  disabled={uploadingProfileImage}
-                >
-                  {uploadingProfileImage ? t('Uploading...') : t('Choose image')}
-                </button>
-              </div>
-            </div>
-
-            <form className="change-password-form" onSubmit={handleChangePassword}>
-              <h3>{t('Change password')}</h3>
-              <label>
-                {t('Current password')}
-                <input
-                  type="password"
-                  value={currentPassword}
-                  onChange={(event) => setCurrentPassword(event.target.value)}
-                  autoComplete="current-password"
-                  required
-                />
-              </label>
-              <label>
-                {t('New password')}
-                <input
-                  type="password"
-                  value={newPassword}
-                  onChange={(event) => setNewPassword(event.target.value)}
-                  autoComplete="new-password"
-                  minLength={8}
-                  required
-                />
-              </label>
-              <label>
-                {t('Confirm new password')}
-                <input
-                  type="password"
-                  value={confirmNewPassword}
-                  onChange={(event) => setConfirmNewPassword(event.target.value)}
-                  autoComplete="new-password"
-                  minLength={8}
-                  required
-                />
-              </label>
-              <button type="submit" className="account-settings-submit" disabled={savingPassword}>
-                {savingPassword ? t('Saving...') : t('Update password')}
-              </button>
-            </form>
-          </section>
+          {connected ? '≡ƒƒó Connected' : '≡ƒö┤ Reconnecting...'}
         </div>
       )}
     </div>

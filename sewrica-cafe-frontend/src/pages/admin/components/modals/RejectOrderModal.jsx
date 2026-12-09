@@ -1,33 +1,39 @@
-// src/pages/admin/components/modals/RejectOrderModal.jsx
+﻿// src/pages/admin/components/modals/RejectOrderModal.jsx
 import React from 'react';
 import './Modals.css';
 
-const RejectOrderModal = ({ isOpen, onClose, order, onReject, rejectionReason, setRejectionReason }) => {
+const RejectOrderModal = ({ isOpen, onClose, order, onConfirm, rejectionReason, setRejectionReason }) => {
   if (!isOpen) return null;
 
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal-content reject-modal" onClick={e => e.stopPropagation()}>
-        <h2>Reject Order #{order?.orderNumber || order?._id?.slice(-6)}</h2>
-        <p className="warning-text">Are you sure you want to reject this order?</p>
+        <h2>Cancel Order #{order?.orderNumber || order?._id?.slice(-6)}</h2>
+        <p className="warning-text">Are you sure you want to cancel this order?</p>
         
         <div className="form-group">
-          <label>Reason for rejection (optional):</label>
+          <label>Cancellation reason (required):</label>
           <textarea
             value={rejectionReason}
             onChange={(e) => setRejectionReason(e.target.value)}
-            placeholder="e.g., Out of stock, Too busy, etc."
+            placeholder="Enter the reason for cancellation"
             rows="3"
             className="form-control"
+            required
           />
         </div>
         
-        <div className="modal-actions">
-          <button onClick={onClose} className="btn-cancel">
-            Cancel
+        <div className="order-cancel-actions">
+          <button type="button" onClick={onClose} className="order-cancel-back">
+            Back
           </button>
-          <button onClick={onReject} className="btn-confirm-reject">
-            Yes, Reject Order
+          <button
+            type="button"
+            onClick={onConfirm}
+            className="order-cancel-submit"
+            disabled={!rejectionReason.trim()}
+          >
+            Cancel Order
           </button>
         </div>
       </div>

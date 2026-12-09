@@ -1,4 +1,4 @@
-// src/App.jsx
+﻿// src/App.jsx
 import React, { useLayoutEffect } from 'react';
 import { Routes, Route, useLocation } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
@@ -26,8 +26,10 @@ import Contact from './pages/Contact';
 import Admin from './pages/admin/AdminDashboard';
 import StaffDashboard from './pages/StaffDashboard';
 import SupplyChainDashboard from './pages/SupplyChainDashboard';
+import SupplyChainDemo from './pages/SupplyChainDemo';
 import StaffLogin from './pages/StaffLogin';
 import { useLanguage } from './context/useLanguage';
+import { StripeProvider } from './context/StripeContext';
 import scrollToPageTop from './utils/scrollToPageTop';
 
 // Import CSS
@@ -66,7 +68,11 @@ function App() {
                 {/* Public Routes */}
                 <Route path="/" element={<Home />} />
                 <Route path="/menu" element={<Menu />} />
-                <Route path="/cart" element={<Cart />} />
+                <Route path="/cart" element={
+                  <StripeProvider>
+                    <Cart />
+                  </StripeProvider>
+                } />
                 <Route path="/order-confirmation/:orderId" element={<PaymentConfirmation />} />
                 <Route path="/login" element={<Login />} />
                 <Route path="/contact" element={<Contact />} />
@@ -75,6 +81,8 @@ function App() {
                 <Route path="/staff-login" element={<StaffLogin />} />
                 <Route path="/staff/login" element={<StaffLogin />} />
                 
+                <Route path="/supply-chain-demo" element={<SupplyChainDemo />} />
+
                 {/* Protected Routes */}
                 <Route path="/profile" element={
                   <PrivateRoute>
@@ -84,7 +92,7 @@ function App() {
                 
                 <Route path="/admin/*" element={
                   <PrivateRoute adminOnly>
-                    <Admin /> {/* ← Updated: Use Admin component */}
+                    <Admin /> {/* ΓåÉ Updated: Use Admin component */}
                   </PrivateRoute>
                 } />
                 

@@ -1,4 +1,4 @@
-const roleHierarchy = {
+﻿const roleHierarchy = {
   customer: 0,
   supply_chain: 1,
   cashier: 2,
@@ -35,11 +35,25 @@ const PERMISSIONS = {
   INGREDIENTS_MANAGE: 'ingredients:manage',
   EXPENSES_MANAGE: 'expenses:manage',
 
+  MATERIALS_MANAGE: 'materials:manage',
+  MATERIALS_REQUEST: 'materials:request',
+  MATERIALS_VIEW_ALL: 'materials:view_all',
+
   REPORTS_VIEW: 'reports:view',
   REPORTS_EXPORT: 'reports:export',
 
   PAYMENTS_PROCESS: 'payments:process',
   PAYMENTS_VIEW: 'payments:view',
+
+  RECIPES_MANAGE: 'recipes:manage',
+  PURCHASE_ORDERS_MANAGE: 'purchase_orders:manage',
+  STOCK_ADJUSTMENTS_MANAGE: 'stock_adjustments:manage',
+  WASTE_RECORDS_MANAGE: 'waste_records:manage',
+  FINANCIALS_VIEW: 'financials:view',
+  FINANCIALS_MANAGE: 'financials:manage',
+  TAX_MANAGE: 'tax:manage',
+  SUPPLIERS_MANAGE: 'suppliers:manage',
+  UOM_MANAGE: 'uom:manage'
 };
 
 const rolePermissions = {
@@ -49,6 +63,12 @@ const rolePermissions = {
 
   supply_chain: [
     PERMISSIONS.INGREDIENTS_MANAGE,
+    PERMISSIONS.RECIPES_MANAGE,
+    PERMISSIONS.PURCHASE_ORDERS_MANAGE,
+    PERMISSIONS.STOCK_ADJUSTMENTS_MANAGE,
+    PERMISSIONS.WASTE_RECORDS_MANAGE,
+    PERMISSIONS.SUPPLIERS_MANAGE,
+    PERMISSIONS.UOM_MANAGE
   ],
 
   cashier: [
@@ -69,6 +89,7 @@ const rolePermissions = {
     PERMISSIONS.ORDERS_VIEW_ASSIGNED,
     PERMISSIONS.ORDERS_COMPLETE_DELIVERY,
     PERMISSIONS.STAFF_TASKS_VIEW,
+    PERMISSIONS.MATERIALS_REQUEST,
   ],
 
   cook: [
@@ -202,8 +223,48 @@ const PAGE_ACCESS = {
     read: ['admin', 'supply_chain'],
     write: ['admin', 'supply_chain'],
   },
+  adminMaterials: {
+    read: ['admin', 'cashier'],
+    write: ['admin'],
+  },
+  staffMaterials: {
+    read: ['delivery', 'admin'],
+    write: ['delivery', 'admin'],
+  },
   adminExpenses: {
     read: ['admin'],
+    write: ['admin'],
+  },
+  adminRecipes: {
+    read: ['admin', 'supply_chain', 'cook'],
+    write: ['admin', 'supply_chain'],
+  },
+  adminPurchaseOrders: {
+    read: ['admin', 'supply_chain'],
+    write: ['admin', 'supply_chain'],
+  },
+  adminStockAdjustments: {
+    read: ['admin', 'supply_chain'],
+    write: ['admin', 'supply_chain'],
+  },
+  adminWasteRecords: {
+    read: ['admin', 'supply_chain', 'cook'],
+    write: ['admin', 'supply_chain', 'cook'],
+  },
+  adminFinancials: {
+    read: ['admin', 'cashier'],
+    write: ['admin'],
+  },
+  adminTax: {
+    read: ['admin'],
+    write: ['admin'],
+  },
+  adminSuppliers: {
+    read: ['admin', 'supply_chain'],
+    write: ['admin'],
+  },
+  adminUom: {
+    read: ['admin', 'supply_chain'],
     write: ['admin'],
   },
   adminUsers: {

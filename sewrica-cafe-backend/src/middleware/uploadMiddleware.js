@@ -1,5 +1,5 @@
-const multer = require('multer');
-const { storage, profileStorage } = require('../config/cloudinary');
+﻿const multer = require('multer');
+const { storage, profileStorage } = require('../config/cloudinary'); // Import Cloudinary storage
 const path = require('path');
 const fs = require('fs');
 
@@ -8,7 +8,7 @@ const fs = require('fs');
 const uploadDir = path.join(__dirname, '../../uploads');
 if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
-  console.log('📁 Created uploads folder (for backward compatibility)');
+  console.log('≡ƒôü Created uploads folder (for backward compatibility)');
 }
 
 // File filter (same as before)
@@ -34,18 +34,18 @@ const upload = multer({
 const profileUpload = multer({
   storage: profileStorage,
   limits: { fileSize: 5 * 1024 * 1024 },
-  fileFilter: fileFilter
+  fileFilter
 });
 
 // Enhanced error handling middleware for single image upload
-const uploadSingleImage = (fieldName = 'image') => {
+const uploadSingleImage = (fieldName = 'image', uploader = upload) => {
   return (req, res, next) => {
-    const singleUpload = upload.single(fieldName);
+    const singleUpload = uploader.single(fieldName);
     
     singleUpload(req, res, function(err) {
       if (err instanceof multer.MulterError) {
         // A Multer error occurred during upload
-        console.error('❌ Multer upload error:', err);
+        console.error('Γ¥î Multer upload error:', err);
         
         if (err.code === 'LIMIT_FILE_SIZE') {
           return res.status(400).json({
@@ -67,7 +67,7 @@ const uploadSingleImage = (fieldName = 'image') => {
         });
       } else if (err) {
         // An unknown error occurred (like fileFilter rejection)
-        console.error('❌ Unknown upload error:', err);
+        console.error('Γ¥î Unknown upload error:', err);
         return res.status(400).json({
           success: false,
           message: err.message || 'Error uploading file'
@@ -76,7 +76,7 @@ const uploadSingleImage = (fieldName = 'image') => {
       
       // Log successful upload
       if (req.file) {
-        console.log('✅ File uploaded successfully:', {
+        console.log('Γ£à File uploaded successfully:', {
           filename: req.file.filename,
           path: req.file.path,
           size: req.file.size,
@@ -90,27 +90,6 @@ const uploadSingleImage = (fieldName = 'image') => {
   };
 };
 
-const uploadProfileImage = (req, res, next) => {
-  profileUpload.single('image')(req, res, (err) => {
-    if (err instanceof multer.MulterError) {
-      const message = err.code === 'LIMIT_FILE_SIZE'
-        ? 'File too large. Maximum size is 5MB.'
-        : err.message;
-      return res.status(400).json({ success: false, message });
-    }
-
-    if (err) {
-      console.error('Profile image upload failed:', err);
-      return res.status(400).json({
-        success: false,
-        message: err.message || 'Error uploading profile image'
-      });
-    }
-
-    next();
-  });
-};
-
 // Enhanced error handling middleware for multiple image uploads (if needed)
 const uploadMultipleImages = (fieldName = 'images', maxCount = 5) => {
   return (req, res, next) => {
@@ -118,7 +97,7 @@ const uploadMultipleImages = (fieldName = 'images', maxCount = 5) => {
     
     multipleUpload(req, res, function(err) {
       if (err instanceof multer.MulterError) {
-        console.error('❌ Multer upload error:', err);
+        console.error('Γ¥î Multer upload error:', err);
         
         if (err.code === 'LIMIT_FILE_SIZE') {
           return res.status(400).json({
@@ -139,7 +118,7 @@ const uploadMultipleImages = (fieldName = 'images', maxCount = 5) => {
           message: `Upload error: ${err.message}`
         });
       } else if (err) {
-        console.error('❌ Unknown upload error:', err);
+        console.error('Γ¥î Unknown upload error:', err);
         return res.status(400).json({
           success: false,
           message: err.message || 'Error uploading files'
@@ -148,7 +127,7 @@ const uploadMultipleImages = (fieldName = 'images', maxCount = 5) => {
       
       // Log successful uploads
       if (req.files && req.files.length > 0) {
-        console.log(`✅ ${req.files.length} files uploaded successfully`);
+        console.log(`Γ£à ${req.files.length} files uploaded successfully`);
       }
       
       next();
@@ -160,6 +139,6 @@ const uploadMultipleImages = (fieldName = 'images', maxCount = 5) => {
 module.exports = {
   upload, // Base multer instance (if needed)
   uploadSingleImage, // Enhanced middleware with error handling
-  uploadMultipleImages, // For multiple image uploads (if needed)
-  uploadProfileImage
+  uploadSingleProfileImage: (fieldName = 'profilePicture') => uploadSingleImage(fieldName, profileUpload),
+  uploadMultipleImages // For multiple image uploads (if needed)
 };

@@ -1,25 +1,29 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { 
   FaClock, FaStar, FaStarHalfAlt, FaRegStar, 
   FaLeaf, FaSearch, FaFilter, FaShoppingCart,
   FaTimes, FaPlus, FaMinus, FaHamburger, 
   FaBreadSlice, FaPepperHot, FaUtensils, FaCoffee,
-  FaGlassWhiskey, FaCheck, FaRegClock, FaExclamationTriangle
+  FaGlassWhiskey, FaCheck, FaRegClock, FaExclamationTriangle,
+  FaTruck, FaStore, FaCheckCircle, FaArrowRight
 } from 'react-icons/fa';
 import { GiMeat, GiBowlOfRice, GiChickenLeg } from 'react-icons/gi';
-import { MdLocalPizza, MdRestaurantMenu } from 'react-icons/md';
+import { MdLocalPizza } from 'react-icons/md';
 import { IoFastFoodOutline } from 'react-icons/io5';
 import { RiTakeawayLine, RiRestaurantLine } from 'react-icons/ri';
+import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { menuService, UPLOADS_URL } from '../services/api';
 import LoadingSpinner from '../components/LoadingSpinner';
 import Pagination from '../components/Pagination';
 import usePagination from '../hooks/usePagination';
 import { useLanguage } from '../context/useLanguage';
+import { useCartCount } from '../hooks/useCartCount';
 import './Menu.css';
 
 const Menu = () => {
   const { language, t } = useLanguage();
+  const { cartCount, cartTotal } = useCartCount();
   const [menuItems, setMenuItems] = useState([]);
   const [filteredItems, setFilteredItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -270,7 +274,8 @@ const Menu = () => {
           nameAm: item.nameAm,
           price: item.price,
           image: item.image,
-          quantity: quantity
+          quantity: quantity,
+          category: item.category
         });
         toast.success(`${getLocalizedItemName(item)} ${t('added to cart')}`);
       }
@@ -303,7 +308,8 @@ const Menu = () => {
           nameAm: item.nameAm,
           price: item.price,
           image: item.image,
-          quantity: 1
+          quantity: 1,
+          category: item.category
         });
         toast.success(`${getLocalizedItemName(item)} ${t('added to cart')}`);
       }
@@ -363,10 +369,10 @@ const Menu = () => {
 
   const getSpiceLevelIcon = (level) => {
     switch(level?.toLowerCase()) {
-      case 'mild': return '🟢';
-      case 'medium': return '🟡';
-      case 'spicy': return '🔴';
-      default: return '⚪';
+      case 'mild': return '≡ƒƒó';
+      case 'medium': return '≡ƒƒí';
+      case 'spicy': return '≡ƒö┤';
+      default: return 'ΓÜ¬';
     }
   };
 
@@ -405,35 +411,63 @@ const Menu = () => {
 
   return (
     <div className="menu-page">
+      {/* Compact Hero Section */}
       <section className="menu-hero">
         <div className="container">
-          <h1 className="menu-hero-title">{t('Our Menu')}</h1>
-          <p className="menu-hero-subtitle">
-            {t('Discover our delicious selection of Ethiopian and international dishes')}
-          </p>
+          <div className="hero-content">
+            <div className="hero-text">
+              <h1 className="menu-hero-title">{t('Discover Our Menu')}</h1>
+              <p className="menu-hero-subtitle">
+                {t('Explore our delicious selection of Ethiopian and international dishes')}
+              </p>
+            </div>
+          </div>
         </div>
       </section>
 
+      {/* Categories & Controls Section - Search stacked below categories */}
       <section className="menu-controls">
         <div className="container">
           <div className="controls-wrapper">
-            <div className="search-box">
-              <FaSearch className="search-icon" />
-              <input
-                type="text"
-                placeholder={t('Search menu items...')}
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="search-input"
-              />
+            <div className="category-select-wrapper">
+              <select
+                className="category-select"
+                aria-label={t('Filter by category')}
+                value={activeCategory}
+                onChange={(event) => setActiveCategory(event.target.value)}
+              >
+                <option value="all">{t('All Items')}</option>
+                {displayedCategories.map(category => (
+                  <option key={category} value={category}>
+                    {getCategoryLabel(category)}
+                  </option>
+                ))}
+              </select>
             </div>
-            
-            <button 
-              className={`filter-toggle ${showFilters ? 'active' : ''}`}
-              onClick={() => setShowFilters(!showFilters)}
-            >
-              <FaFilter /> {t('Filters')}
-            </button>
+
+            {/* Search Box - Stacked below categories on all devices */}
+            <div className="search-box-wrapper">
+              <div className="search-box">
+                <FaSearch className="search-icon" />
+                <input
+                  type="text"
+                  placeholder={t('Search menu items...')}
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="search-input"
+                />
+              </div>
+            </div>
+
+            {/* Filters Toggle */}
+            <div className="filters-toggle-wrapper">
+              <button 
+                className={`filter-toggle ${showFilters ? 'active' : ''}`}
+                onClick={() => setShowFilters(!showFilters)}
+              >
+                <FaFilter /> {t('Filters')}
+              </button>
+            </div>
           </div>
 
           {showFilters && (
@@ -481,14 +515,14 @@ const Menu = () => {
                 <div className="price-inputs">
                   <input
                     type="number"
-                    placeholder={t('Min Price')}
+                    placeholder={t('Min Price (ETB)')}
                     value={filters.minPrice}
                     onChange={(e) => setFilters({...filters, minPrice: e.target.value})}
                   />
                   <span>{t('to')}</span>
                   <input
                     type="number"
-                    placeholder={t('Max Price')}
+                    placeholder={t('Max Price (ETB)')}
                     value={filters.maxPrice}
                     onChange={(e) => setFilters({...filters, maxPrice: e.target.value})}
                   />
@@ -513,30 +547,6 @@ const Menu = () => {
               </button>
             </div>
           )}
-        </div>
-      </section>
-
-      <section className="categories-section">
-        <div className="container">
-          <div className="categories-wrapper">
-            <button
-              className={`category-btn ${activeCategory === 'all' ? 'active' : ''}`}
-              onClick={() => setActiveCategory('all')}
-            >
-              <MdRestaurantMenu className="category-icon" />
-              <span>{t('All Items')}</span>
-            </button>
-            {displayedCategories.map(category => (
-                <button
-                  key={category}
-                  className={`category-btn ${activeCategory === category ? 'active' : ''}`}
-                  onClick={() => setActiveCategory(category)}
-                >
-                  <span className="category-icon">{getCategoryIcon(category)}</span>
-                  <span>{getCategoryLabel(category)}</span>
-                </button>
-            ))}
-          </div>
         </div>
       </section>
 
@@ -576,6 +586,11 @@ const Menu = () => {
                     )}
                     {item.isSignature && (
                       <div className="signature-badge">{t('Signature')}</div>
+                    )}
+                    {!item.isAvailable && (
+                      <div className="unavailable-overlay">
+                        <span>{t('Unavailable')}</span>
+                      </div>
                     )}
                   </div>
                   <div className="menu-card-content">
@@ -637,6 +652,23 @@ const Menu = () => {
           />
         </div>
       </section>
+
+      {/* Floating Cart Bar - Mobile */}
+      {cartCount > 0 && (
+        <div className="floating-cart-bar">
+          <div className="floating-cart-content">
+            <div className="floating-cart-info">
+              <FaShoppingCart className="floating-cart-icon" />
+              <span>
+                {cartCount} {cartCount === 1 ? t('item') : t('items')} | ETB {cartTotal.toFixed(2)}
+              </span>
+            </div>
+            <Link to="/cart" className="floating-cart-btn">
+              {t('View Cart')} <FaArrowRight />
+            </Link>
+          </div>
+        </div>
+      )}
 
       {/* Item Details Modal */}
       {showModal && selectedItem && (

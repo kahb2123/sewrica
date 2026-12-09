@@ -1,4 +1,4 @@
-/* src/pages/admin/AdminDashboard.css */
+﻿/* src/pages/admin/AdminDashboard.css */
 
 /* ========== MAIN DASHBOARD LAYOUT ========== */
 .admin-dashboard {
@@ -43,6 +43,10 @@
   -webkit-overflow-scrolling: touch;
   overflow-y: auto;
   box-sizing: border-box;
+}
+
+.admin-dashboard.sidebar-collapsed:not(.tv-mode) .admin-content {
+  margin-left: 80px;
 }
 
 .admin-dashboard.tv-mode {
@@ -495,6 +499,10 @@
 
 /* Mobile Responsive - Main Layout */
 @media (max-width: 768px) {
+  .admin-dashboard.sidebar-collapsed:not(.tv-mode) .admin-content {
+    margin-left: 0;
+  }
+
   .mobile-menu-toggle {
     display: block;
     position: fixed;

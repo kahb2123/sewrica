@@ -1,4 +1,4 @@
-const cloudinary = require('cloudinary').v2;
+﻿const cloudinary = require('cloudinary').v2;
 const { CloudinaryStorage } = require('multer-storage-cloudinary');
 
 // Configure Cloudinary with your credentials
@@ -10,8 +10,8 @@ cloudinary.config({
 
 // Verify connection
 cloudinary.api.ping()
-  .then(() => console.log('✅ Cloudinary connected successfully'))
-  .catch(err => console.error('❌ Cloudinary connection error:', err));
+  .then(() => console.log('Γ£à Cloudinary connected successfully'))
+  .catch(err => console.error('Γ¥î Cloudinary connection error:', err));
 
 const storage = new CloudinaryStorage({
   cloudinary: cloudinary,
@@ -52,12 +52,12 @@ const giveawayStorage = new CloudinaryStorage({
 
 const profileStorage = new CloudinaryStorage({
   cloudinary,
-  params: async () => ({
+  params: async (req) => ({
     folder: 'sewrica-cafe/staff-profiles',
     allowed_formats: ['jpg', 'jpeg', 'png', 'gif', 'webp'],
-    public_id: `profile-${Date.now()}-${Math.round(Math.random() * 1E9)}`,
+    public_id: `staff-${req.user._id}-${Date.now()}-${Math.round(Math.random() * 1E9)}`,
     transformation: [
-      { width: 512, height: 512, crop: 'fill', gravity: 'face' },
+      { width: 512, height: 512, crop: 'limit' },
       { quality: 'auto' },
       { fetch_format: 'auto' }
     ]

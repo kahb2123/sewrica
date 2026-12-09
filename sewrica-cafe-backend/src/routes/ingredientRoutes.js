@@ -1,4 +1,4 @@
-const express = require('express');
+﻿const express = require('express');
 const router = express.Router();
 const Ingredient = require('../models/Ingredient');
 const IngredientWithdrawal = require('../models/IngredientWithdrawal');
@@ -97,6 +97,7 @@ router.post('/', requirePagePermission('adminIngredients', 'write'), async (req,
       unit,
       quantity: Number(quantity),
       unitPrice: Number(unitPrice),
+      avgCost: Number(unitPrice),
       reorderLevel: Number(reorderLevel),
       supplier,
       purchases: Number(quantity) > 0 ? [{
@@ -114,8 +115,8 @@ router.post('/', requirePagePermission('adminIngredients', 'write'), async (req,
 });
 
 // ========== STOCK OUT (withdrawals) ==========
-// The availability check and decrement run in one MySQL transaction so concurrent
-// withdrawals cannot overdraw stock.
+// The availability check lives in the query filter so MongoDB applies it and the
+// decrement in one atomic step. Two concurrent withdrawals cannot overdraw stock.
 
 router.get('/withdrawals', requirePagePermission('adminIngredients', 'read'), async (req, res) => {
   try {
@@ -342,8 +343,19 @@ router.post('/:id/purchases', requirePagePermission('adminIngredients', 'write')
 router.patch('/:id', requirePagePermission('adminIngredients', 'write'), async (req, res) => {
   try {
     const updates = {};
-    if (req.body.name !== undefined) updates.name = req.body.name;
-    if (req.body.unit !== undefined) updates.unit = req.body.unit;
+    if (req.body.name !== undefined) {
+      if (typeof req.body.name !== 'string' || !req.body.name.trim()) {
+        return res.status(400).json({ success: false, message: 'Ingredient name is required' });
+      }
+      updates.name = req.body.name.trim();
+    }
+    if (req.body.unit !== undefined) {
+      const allowedUnits = Ingredient.schema.path('unit').enumValues;
+      if (!allowedUnits.includes(req.body.unit)) {
+        return res.status(400).json({ success: false, message: 'Select a valid ingredient unit' });
+      }
+      updates.unit = req.body.unit;
+    }
 
     for (const field of ['quantity', 'unitPrice', 'reorderLevel']) {
       if (req.body[field] === undefined) continue;
@@ -361,6 +373,12 @@ router.patch('/:id', requirePagePermission('adminIngredients', 'write'), async (
     if (!ingredient) return res.status(404).json({ success: false, message: 'Ingredient not found' });
     res.json({ success: true, data: ingredient });
   } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({ success: false, message: 'An ingredient with this name already exists' });
+    }
+    if (error.name === 'ValidationError') {
+      return res.status(400).json({ success: false, message: error.message });
+    }
     res.status(500).json({ success: false, message: 'Failed to update ingredient' });
   }
 });

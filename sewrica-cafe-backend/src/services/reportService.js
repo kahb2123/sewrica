@@ -1,4 +1,4 @@
-// src/services/reportService.js
+﻿// src/services/reportService.js
 // Single aggregated source of truth for every report the cafe needs.
 //
 // Performance: the order-level figures all come from ONE aggregation using $facet,
@@ -735,19 +735,6 @@ const buildCsv = (report) => {
           ...(includeRevenue ? [day.totalAmount] : []),
           day.avgCookingMinutes
         ]),
-        [],
-        ['RECENT ORDERS (UP TO 60)'],
-        includeRevenue
-          ? ['Order #', 'Date', 'Status', 'Payment status', 'Amount (ETB)', 'Items']
-          : ['Order #', 'Date', 'Status', 'Payment status', 'Items'],
-        ...(detail.orders || []).map((order) => [
-          order.dailyOrderNumber || order.orderNumber,
-          order.createdAt ? new Date(order.createdAt).toISOString() : '',
-          order.status,
-          order.paymentStatus,
-          ...(includeRevenue ? [order.totalAmount] : []),
-          (order.items || []).map((item) => `${item.name} x ${item.quantity}`).join('; ')
-        ]),
         []
       );
     } else if (wantSales || wantItems || wantStaff) {
@@ -817,12 +804,12 @@ const buildPdf = (report, PDFDocument) => {
 
     doc.fontSize(10).font('Helvetica').fillColor('#e3f1ec')
       .text(report.staffDetail
-        ? `${report.staffDetail.name}  ·  ${report.staffDetail.role}`
-        : `${report.period.start}  to  ${report.period.end}   ·   ${report.period.days} days`,
+        ? `${report.staffDetail.name}  ┬╖  ${report.staffDetail.role}`
+        : `${report.period.start}  to  ${report.period.end}   ┬╖   ${report.period.days} days`,
       PDF_MARGIN, 73, { width: contentWidth, ellipsis: true, lineBreak: false });
 
     doc.fontSize(8).font('Helvetica').fillColor('#cfe6dd')
-      .text(`${report.period.start} to ${report.period.end}   ·   Generated ${new Date().toLocaleString('en-GB')}   ·   ${report.period.timezone} cafe time`,
+      .text(`${report.period.start} to ${report.period.end}   ┬╖   Generated ${new Date().toLocaleString('en-GB')}   ┬╖   ${report.period.timezone} cafe time`,
         PDF_MARGIN, 98, { width: contentWidth, ellipsis: true, lineBreak: false });
 
     doc.y = headerHeight + 24;
@@ -915,7 +902,7 @@ const buildPdf = (report, PDFDocument) => {
       doc.fillColor(PDF_COLORS.body).fontSize(8.5).font('Helvetica');
       columns.forEach((col) => {
         const w = contentWidth * (col.width || 0.25) - 16;
-        doc.text(String(row[col.key] ?? '—'), x, rowY + 6, {
+        doc.text(String(row[col.key] ?? 'ΓÇö'), x, rowY + 6, {
           width: w,
           align: col.align || 'left',
           ellipsis: true,
@@ -982,7 +969,7 @@ const buildPdf = (report, PDFDocument) => {
     ]);
   } else {
     drawCards([
-      { label: 'Total orders', value: (t.totalOrders || 0).toLocaleString('en-ET'), sub: `${t.paidOrders || 0} paid · ${t.cancelledOrders || 0} cancelled`, color: '#2f6fb5' },
+      { label: 'Total orders', value: (t.totalOrders || 0).toLocaleString('en-ET'), sub: `${t.paidOrders || 0} paid ┬╖ ${t.cancelledOrders || 0} cancelled`, color: '#2f6fb5' },
       { label: 'Units sold', value: (t.unitsSold || 0).toLocaleString('en-ET'), sub: 'Unique units on paid orders', color: '#6b4fa8' },
       { label: 'Paid revenue', value: money(t.paidRevenue), sub: 'Settled payments only', color: '#1f6f5c' },
       { label: 'Outstanding', value: money(t.outstandingRevenue), sub: `${t.unpaidOrders || 0} unpaid orders`, color: '#c08420' },
@@ -1083,7 +1070,7 @@ const buildPdf = (report, PDFDocument) => {
       const includeRevenue = hasRevenueAttribution(detail.role);
       drawSectionTitle('Staff profile');
       doc.fillColor(PDF_COLORS.body).fontSize(9).font('Helvetica')
-        .text(`Name: ${detail.name || '—'}     Role: ${detail.role || '—'}`, PDF_MARGIN, doc.y);
+        .text(`Name: ${detail.name || 'ΓÇö'}     Role: ${detail.role || 'ΓÇö'}`, PDF_MARGIN, doc.y);
       doc.y += 14;
       if (detail.email || detail.phone || detail.firstAssignedAt) {
         doc.fillColor(PDF_COLORS.muted).fontSize(8).font('Helvetica')
@@ -1091,7 +1078,7 @@ const buildPdf = (report, PDFDocument) => {
             detail.email && `Email: ${detail.email}`,
             detail.phone && `Phone: ${detail.phone}`,
             detail.firstAssignedAt && `First assigned: ${new Date(detail.firstAssignedAt).toLocaleDateString('en-GB')}`
-          ].filter(Boolean).join('     ·     '), PDF_MARGIN, doc.y, { width: contentWidth });
+          ].filter(Boolean).join('     ┬╖     '), PDF_MARGIN, doc.y, { width: contentWidth });
         doc.y += 16;
       }
 
@@ -1110,7 +1097,7 @@ const buildPdf = (report, PDFDocument) => {
         completed: day.completed,
         cancelled: day.cancelled,
         ...(includeRevenue ? { orderValue: money(day.totalAmount) } : {}),
-        avgCooking: day.avgCookingMinutes == null ? '—' : `${day.avgCookingMinutes} min`
+        avgCooking: day.avgCookingMinutes == null ? 'ΓÇö' : `${day.avgCookingMinutes} min`
       }));
       drawSectionTitle('Daily performance');
       drawTable([
@@ -1122,23 +1109,6 @@ const buildPdf = (report, PDFDocument) => {
         { key: 'avgCooking', label: 'Avg cook', width: includeRevenue ? 0.17 : 0.41, align: 'right' }
       ], dailyRows);
 
-      const recentOrders = (detail.orders || []).map((order) => ({
-        orderNumber: order.dailyOrderNumber || order.orderNumber || '—',
-        date: order.createdAt ? new Date(order.createdAt).toLocaleDateString('en-GB') : '—',
-        status: order.status || '—',
-        payment: order.paymentStatus || '—',
-        ...(includeRevenue ? { amount: money(order.totalAmount) } : {}),
-        items: (order.items || []).map((item) => `${item.name} x${item.quantity}`).join(', ') || '—'
-      }));
-      drawSectionTitle('Recent orders', `Most recent ${recentOrders.length} orders in the selected period`);
-      drawTable([
-        { key: 'orderNumber', label: 'Order #', width: 0.16 },
-        { key: 'date', label: 'Date', width: 0.13 },
-        { key: 'status', label: 'Status', width: 0.13 },
-        { key: 'payment', label: 'Payment', width: 0.15 },
-        ...(includeRevenue ? [{ key: 'amount', label: 'Amount', width: 0.18, align: 'right' }] : []),
-        { key: 'items', label: 'Items', width: includeRevenue ? 0.25 : 0.43 }
-      ], recentOrders);
     } else if (report.staff.length) {
       drawSectionTitle('Staff performance', 'Units and revenue are attributed to each staff member; totals may overlap');
       drawTable(
@@ -1154,7 +1124,7 @@ const buildPdf = (report, PDFDocument) => {
         ],
         report.staff.map((row) => ({
           ...row,
-          revenue: hasRevenueAttribution(row.role) ? money(row.revenue) : '—',
+          revenue: hasRevenueAttribution(row.role) ? money(row.revenue) : 'ΓÇö',
           completionRate: `${row.completionRate}%`
         }))
       );
@@ -1173,7 +1143,7 @@ const buildPdf = (report, PDFDocument) => {
 
     doc.moveTo(PDF_MARGIN, y - 6).lineTo(right, y - 6).lineWidth(0.5).stroke(PDF_COLORS.line);
     doc.fillColor(PDF_COLORS.muted).fontSize(7.5).font('Helvetica')
-      .text('Sewrica Cafe · Confidential', PDF_MARGIN, y, { width: contentWidth / 2, lineBreak: false });
+      .text('Sewrica Cafe ┬╖ Confidential', PDF_MARGIN, y, { width: contentWidth / 2, lineBreak: false });
     doc.text(`Page ${i + 1} of ${range.count}`, PDF_MARGIN + contentWidth / 2, y, {
       width: contentWidth / 2,
       align: 'right',

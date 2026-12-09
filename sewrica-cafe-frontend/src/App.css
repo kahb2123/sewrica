@@ -1,4 +1,4 @@
-* {
+﻿* {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
@@ -55,7 +55,8 @@ body {
 }
 
 .Toastify__toast--info {
-  background: var(--gradient-dark) !important;
+  background: #dc2626 !important;
+  color: #ffffff !important;
 }
 
 .Toastify__toast--warning {
