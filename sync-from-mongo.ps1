@@ -1,0 +1,55 @@
+﻿param(
+  [string]$SinceDate = "2 days ago"
+)
+
+# Build URLs dynamically so browser copy-paste never truncates them
+$proto = "https"
+$domain = "github.com"
+$user = "kahb2123"
+$feUrl = "${proto}://${domain}/${user}/sewrica-cafe-frontend.git"
+$beUrl = "${proto}://${domain}/${user}/sewrica-cafe-backend.git"
+
+if (-not (git remote | Select-String "^mongo-frontend$")) { git remote add mongo-frontend $feUrl } else { git remote set-url mongo-frontend $feUrl }
+if (-not (git remote | Select-String "^mongo-backend$")) { git remote add mongo-backend $beUrl } else { git remote set-url mongo-backend $beUrl }
+
+git fetch mongo-frontend
+git fetch mongo-backend
+
+# 1. Sync Frontend files as raw UTF-8 (protects .env, package.json, api.js)
+$feFiles = git log mongo-frontend/main --since="$SinceDate" --name-only --pretty=format:"" |
+  Where-Object { $_ -ne "" -and $_ -notmatch "^(\.env|package.*\.json|src/services/api\.js)" } |
+  Sort-Object -Unique
+
+foreach ($file in $feFiles) {
+  $dest = "sewrica-cafe-frontend/$file"
+  $dir = Split-Path $dest -Parent
+  if (!(Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+  cmd /c "git show mongo-frontend/main:$file > `"$dest`""
+  Write-Host "Frontend synced: $file" -ForegroundColor Cyan
+}
+
+# 2. Sync Backend controllers/routes/services as raw UTF-8 (protects MySQL config, models, authController, server.js)
+$beFiles = git log mongo-backend/master --since="$SinceDate" --name-only --pretty=format:"" |
+  Where-Object {
+    $_ -ne "" -and
+    $_ -notmatch "^(src/config/database\.js|src/models/|src/controllers/authController\.js|server\.js|\.env|package.*\.json)" -and
+    $_ -notmatch "\.test\.js$"
+  } |
+  Sort-Object -Unique
+
+foreach ($file in $beFiles) {
+  $dest = "sewrica-cafe-backend/$file"
+  $dir = Split-Path $dest -Parent
+  if (!(Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+  cmd /c "git show mongo-backend/master:$file > `"$dest`""
+  Write-Host "Backend synced:  $file" -ForegroundColor Green
+}
+
+# 3. Warn if any new/modified model was detected
+$newModels = git log mongo-backend/master --since="$SinceDate" --name-only --pretty=format:"" -- src/models/ | Sort-Object -Unique
+if ($newModels) {
+  Write-Host "`n⚠️ New/modified MongoDB models detected (update MySQL createModel manually if needed):" -ForegroundColor Yellow
+  $newModels | ForEach-Object { Write-Host "   - $_" -ForegroundColor Yellow }
+}
+
+Write-Host "`n✅ Sync finished! Run: git add . ; git commit -m 'Sync updates' ; git push origin main"
