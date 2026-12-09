@@ -1,8 +1,7 @@
-﻿param(
+param(
   [string]$SinceDate = "2 days ago"
 )
 
-# Build URLs dynamically so browser copy-paste never truncates them
 $proto = "https"
 $domain = "github.com"
 $user = "kahb2123"
@@ -42,14 +41,35 @@ foreach ($file in $beFiles) {
   $dir = Split-Path $dest -Parent
   if (!(Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
   cmd /c "git show mongo-backend/master:$file > `"$dest`""
-  Write-Host "Backend synced:  $file" -ForegroundColor Green
+
+  # Auto-replace mongoose.Types.ObjectId.isValid(...) so synced routes never crash MySQL
+  $fullPath = (Resolve-Path $dest).Path
+  $code = [System.IO.File]::ReadAllText($fullPath)
+  if ($code -match "require\(['""]mongoose['""]\)") {
+    $code = $code -replace "const mongoose = require\(['""]mongoose['""]\);", "const isValidObjectId = (id) => /^[a-f\d]{24}$/i.test(String(id || ''));"
+    $code = $code.Replace("mongoose.Types.ObjectId.isValid(", "isValidObjectId(")
+    [System.IO.File]::WriteAllText($fullPath, $code, (New-Object System.Text.UTF8Encoding $false))
+    Write-Host "Backend synced & sanitized (removed mongoose): $file" -ForegroundColor Yellow
+  } else {
+    Write-Host "Backend synced:  $file" -ForegroundColor Green
+  }
 }
 
-# 3. Warn if any new/modified model was detected
+# 3. Warn if any new/modified model or remaining mongoose import exists
 $newModels = git log mongo-backend/master --since="$SinceDate" --name-only --pretty=format:"" -- src/models/ | Sort-Object -Unique
 if ($newModels) {
   Write-Host "`n⚠️ New/modified MongoDB models detected (update MySQL createModel manually if needed):" -ForegroundColor Yellow
   $newModels | ForEach-Object { Write-Host "   - $_" -ForegroundColor Yellow }
 }
 
-Write-Host "`n✅ Sync finished! Run: git add . ; git commit -m 'Sync updates' ; git push origin main"
+$leftoverMongoose = Select-String -Path "sewrica-cafe-backend\src\**\*.js" -Pattern "require\(['""]mongoose['""]\)"
+if ($leftoverMongoose) {
+  Write-Host "`n❌ Remaining mongoose import found! Fix before pushing:" -ForegroundColor Red
+  $leftoverMongoose | ForEach-Object { Write-Host "   $($_.Path):$($_.LineNumber)" -ForegroundColor Red }
+  exit 1
+}
+
+# 4. Syntax check backend before committing
+Get-ChildItem -Path "sewrica-cafe-backend\src" -Filter "*.js" -Recurse | ForEach-Object { node --check $_.FullName }
+node --check "sewrica-cafe-backend\server.js"
+Write-Host "`n✅ Sync & syntax checks passed!" -ForegroundColor Green
