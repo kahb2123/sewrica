@@ -2,8 +2,13 @@
 import axios from 'axios';
 
 // Get API URL from environment variables
-const API_URL = import.meta.env.VITE_API_URL || 
-  (import.meta.env.PROD ? 'https://intuitive-youth-production-d56f17f0.up.railway.app/api' : 'http://localhost:5000/api');
+const configuredApiUrl = import.meta.env.VITE_API_URL?.trim();
+const API_URL = configuredApiUrl
+  && !configuredApiUrl.includes('intuitive-youth-production-d56f17f0')
+  ? configuredApiUrl
+  : (import.meta.env.PROD
+    ? 'https://sewrica-production.up.railway.app/api'
+    : 'http://localhost:5000/api');
 
 console.log('≡ƒöº API_URL:', API_URL);
 
@@ -16,7 +21,7 @@ const api = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 60000, // Increased to 60 seconds for Render free tier
+  timeout: 60000,
 });
 
 // Add token to requests if it exists

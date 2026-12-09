@@ -11,9 +11,6 @@ const PAGE_ACCESS_LABELS = {
   adminReports: 'Reports',
 };
 
-// Get the API base URL from environment or use default
-const API_URL = import.meta.env.VITE_API_URL || 'https://sewrica-cafe-backend.onrender.com/api';
-
 const AddStaffModal = ({ isOpen, onClose, onStaffAdded, editMode = false, staffData = null }) => {
   const [formData, setFormData] = useState(editMode && staffData ? {
     name: staffData.name || '',
@@ -106,35 +103,8 @@ const AddStaffModal = ({ isOpen, onClose, onStaffAdded, editMode = false, staffD
         });
         toast.success(`Permissions updated for ${formData.name}`);
       } else {
-        console.log('Sending request to:', `${API_URL}/admin/staff`);
-        console.log('Request payload:', payload);
-
-        const response = await fetch(`${API_URL}/admin/staff`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          },
-          body: JSON.stringify(payload)
-        });
-
-        // Check if response is OK before parsing JSON
-        let data = {};
-        const contentType = response.headers.get('content-type');
-        
-        if (contentType && contentType.includes('application/json')) {
-          const text = await response.text();
-          data = text ? JSON.parse(text) : {};
-        }
-        
-        if (response.ok) {
-          toast.success(`${formData.role} added successfully!`);
-        } else {
-          const errorMessage = data.message || data.error || `Failed to add ${formData.role}`;
-          toast.error(errorMessage);
-          setLoading(false);
-          return;
-        }
+        await adminService.createStaff(payload);
+        toast.success(`${formData.role} added successfully!`);
       }
       
       // Call the callback to refresh staff list
@@ -146,7 +116,7 @@ const AddStaffModal = ({ isOpen, onClose, onStaffAdded, editMode = false, staffD
       onClose();
     } catch (error) {
       console.error('Error adding staff:', error);
-      toast.error(error.response?.data?.message || 'Network error - please check your connection and try again');
+      toast.error(error.message || error.response?.data?.message || 'Network error - please check your connection and try again');
     } finally {
       setLoading(false);
     }

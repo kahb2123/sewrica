@@ -19,7 +19,7 @@ const CustomerLottery = () => {
   const fetchTickets = async () => {
     try {
       setLoading(true);
-      const response = await api.get('/api/lottery/my-tickets');
+      const response = await api.get('/lottery/my-tickets');
       setTickets(response.data.tickets || []);
     } catch (error) {
       console.error('Error fetching tickets:', error);

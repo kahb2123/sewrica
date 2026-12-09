@@ -23,17 +23,20 @@ export const SocketProvider = ({ children }) => {
   // Get socket URL - improved fallback
   const getSocketUrl = () => {
     // First check if VITE_SOCKET_URL is set
-    if (import.meta.env.VITE_SOCKET_URL) {
+    if (import.meta.env.VITE_SOCKET_URL
+      && !import.meta.env.VITE_SOCKET_URL.includes('intuitive-youth-production-d56f17f0')) {
       return import.meta.env.VITE_SOCKET_URL;
     }
     
     // If not, derive from VITE_API_URL
-    if (import.meta.env.VITE_API_URL) {
+    if (import.meta.env.VITE_API_URL
+      && !import.meta.env.VITE_API_URL.includes('intuitive-youth-production-d56f17f0')) {
       return import.meta.env.VITE_API_URL.replace(/\/api$/, '');
     }
     
-    // Default for development
-    return 'http://localhost:5000';
+    return import.meta.env.PROD
+      ? 'https://sewrica-production.up.railway.app'
+      : 'http://localhost:5000';
   };
 
   const SOCKET_URL = getSocketUrl();
