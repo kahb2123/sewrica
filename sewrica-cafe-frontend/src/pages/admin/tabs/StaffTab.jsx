@@ -1,50 +1,64 @@
 // src/pages/admin/tabs/StaffTab.jsx
 import React, { useState, useEffect, useCallback } from 'react';
+import { FiSearch, FiX } from 'react-icons/fi';
 import { adminService, ROLE_PERMISSIONS, PERMISSIONS } from '../../../services/api';
 import { toast } from 'react-toastify';
 import { useLanguage } from '../../../context/useLanguage';
+import { getPermissionLabel } from '../../../utils/permissionLabels';
 import Pagination from '../../../components/Pagination';
 import usePagination from '../../../hooks/usePagination';
 import PermissionGate from '../../../components/PermissionGate';
 import AddStaffModal from '../../../components/AddStaffModal';
 import './StaffTab.css';
 
-const PermissionDescriptions = {
-  [PERMISSIONS.ORDERS_CREATE]: 'Create staff orders',
-  [PERMISSIONS.ORDERS_ACCEPT]: 'Accept orders',
-  [PERMISSIONS.ORDERS_REJECT]: 'Reject orders',
-  [PERMISSIONS.ORDERS_START_COOKING]: 'Start cooking',
-  [PERMISSIONS.ORDERS_COMPLETE_COOKING]: 'Mark cooking complete',
-  [PERMISSIONS.ORDERS_START_DELIVERY]: 'Start delivery',
-  [PERMISSIONS.ORDERS_COMPLETE_DELIVERY]: 'Complete delivery',
-  [PERMISSIONS.ORDERS_VIEW_ASSIGNED]: 'View assigned orders',
-  [PERMISSIONS.ORDERS_VIEW]: 'View all orders',
-  [PERMISSIONS.ORDERS_ALL]: 'Manage all orders',
-  [PERMISSIONS.ORDERS_ASSIGN_CHEF]: 'Assign chef',
-  [PERMISSIONS.ORDERS_ASSIGN_DELIVERY]: 'Assign delivery',
-  [PERMISSIONS.ORDERS_UPDATE_STATUS]: 'Update order status',
-  [PERMISSIONS.STAFF_VIEW]: 'View staff',
-  [PERMISSIONS.STAFF_CREATE]: 'Create staff',
-  [PERMISSIONS.STAFF_UPDATE]: 'Update staff',
-  [PERMISSIONS.STAFF_DELETE]: 'Delete staff',
-  [PERMISSIONS.MENU_MANAGE]: 'Manage menu',
-  [PERMISSIONS.INGREDIENTS_MANAGE]: 'Manage ingredients',
-  [PERMISSIONS.EXPENSES_MANAGE]: 'Manage expenses',
-  [PERMISSIONS.REPORTS_VIEW]: 'View reports',
-  [PERMISSIONS.REPORTS_EXPORT]: 'Export reports',
-  [PERMISSIONS.PAYMENTS_PROCESS]: 'Process payments',
-  [PERMISSIONS.PAYMENTS_VIEW]: 'View payments',
+const getMemberStatus = (member) =>
+  String(member.status || (member.isActive ? 'active' : 'offline')).toLowerCase();
+
+const getStaffInitials = (name = '') => {
+  const words = String(name).trim().split(/\s+/).filter(Boolean);
+  if (words.length > 1) {
+    return `${words[0].charAt(0)}${words[words.length - 1].charAt(0)}`.toUpperCase();
+  }
+  return (words[0] || '?').slice(0, 2).toUpperCase();
 };
 
-const roleLabels = {
-  cook: 'Chef',
-  chef: 'Chef',
-  delivery: 'Delivery',
-  waiter: 'Waiter',
-  cashier: 'Cashier',
-  admin: 'Admin',
-  customer: 'Customer',
-  supply_chain: 'Supply Chain',
+const StaffAvatar = ({ name, imageUrl }) => {
+  const [imageFailed, setImageFailed] = useState(false);
+  return (
+    <div className="staff-avatar">
+      {imageUrl && !imageFailed ? (
+        <img src={imageUrl} alt="" onError={() => setImageFailed(true)} />
+      ) : (
+        <span>{getStaffInitials(name)}</span>
+      )}
+    </div>
+  );
+};
+
+const PermissionBadgeList = ({ permissions, t }) => {
+  const [expanded, setExpanded] = useState(false);
+  const visiblePermissions = expanded ? permissions : permissions.slice(0, 4);
+  const remainingCount = permissions.length - 4;
+
+  return (
+    <div className="permission-badges">
+      {visiblePermissions.map((permission) => (
+        <span key={permission.key} className="permission-badge" title={permission.label}>
+          {permission.label}
+        </span>
+      ))}
+      {remainingCount > 0 && (
+        <button
+          type="button"
+          className="permission-more"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((isExpanded) => !isExpanded)}
+        >
+          {expanded ? t('Show less') : `+${remainingCount} ${t('more')}`}
+        </button>
+      )}
+    </div>
+  );
 };
 
 const StaffTab = () => {
@@ -59,13 +73,35 @@ const StaffTab = () => {
   });
   const [loading, setLoading] = useState(true);
   const [activeSection, setActiveSection] = useState('cooks');
+  const [staffSearch, setStaffSearch] = useState('');
+  const [staffStatusFilter, setStaffStatusFilter] = useState('all');
    const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [editingStaff, setEditingStaff] = useState(null);
   const [showPerformanceModal, setShowPerformanceModal] = useState(false);
   const [selectedStaff, setSelectedStaff] = useState(null);
   const [staffPerformance, setStaffPerformance] = useState(null);
-  const staffPagination = usePagination(staff[activeSection] || [], 10, activeSection);
+  const currentStaff = staff[activeSection] || [];
+  const normalizedSearch = staffSearch.trim().toLowerCase();
+  const filteredStaff = currentStaff.filter((member) => {
+    const searchableText = [member.name, member.email, member.phone]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+    const status = getMemberStatus(member);
+    const matchesSearch = !normalizedSearch || searchableText.includes(normalizedSearch);
+    const matchesStatus =
+      staffStatusFilter === 'all' ||
+      (staffStatusFilter === 'available' && status === 'active') ||
+      (staffStatusFilter === 'inactive' &&
+        (member.isActive === false || status === 'offline' || status === 'inactive'));
+    return matchesSearch && matchesStatus;
+  });
+  const staffPagination = usePagination(
+    filteredStaff,
+    10,
+    `${activeSection}:${normalizedSearch}:${staffStatusFilter}`
+  );
   const performanceItemRows = Object.entries(staffPerformance?.itemsBreakdown || {});
   const performanceDailyRows = Object.entries(staffPerformance?.dailyBreakdown || {});
   const performanceItemsPagination = usePagination(
@@ -211,7 +247,7 @@ const StaffTab = () => {
     const perms = ROLE_PERMISSIONS[role] || [];
     return perms.map(perm => ({
       key: perm,
-      label: t(PermissionDescriptions[perm] || perm),
+      label: t(getPermissionLabel(perm)),
     }));
   };
 
@@ -220,24 +256,16 @@ const StaffTab = () => {
     return (
       <div className="staff-permissions">
         <span className="permissions-label">{t('Permissions')} ({perms.length}):</span>
-        <div className="permission-badges">
-          {perms.map(p => (
-            <span key={p.key} className="permission-badge" title={p.label}>
-              {p.label}
-            </span>
-          ))}
-        </div>
+        <PermissionBadgeList permissions={perms} t={t} />
       </div>
     );
   };
 
   const renderStaffCard = (staffMember, role, statsConfig) => {
-    const roleLabel = t(roleLabels[role] || role);
-
     return (
       <div key={staffMember._id} className="staff-card" data-role={role}>
         <div className="staff-card-header">
-          <div className="staff-avatar">{roleLabel === 'Chef' ? 'Chef' : roleLabel}</div>
+          <StaffAvatar name={staffMember.name} imageUrl={staffMember.profileImageUrl} />
           <div className="staff-info">
             <h3>{staffMember.name}</h3>
             <span className="staff-status" style={{ backgroundColor: getStatusColor(staffMember.status || (staffMember.isActive ? 'active' : 'offline')) }}>
@@ -268,14 +296,11 @@ const StaffTab = () => {
               {statsConfig.map(stat => (
                 <div key={stat.label} className="stat">
                   <span className="stat-value">{staffMember[stat.field] || 0}</span>
-                  <span className="stat-label">{stat.label}</span>
+                  <span className="stat-label">{t(stat.label)}</span>
                 </div>
               ))}
             </div>
           )}
-          <div className="role-badge-container">
-            <span className="role-badge">{roleLabel}</span>
-          </div>
         </div>
 
         {renderPermissionBadges(role)}
@@ -489,17 +514,50 @@ const StaffTab = () => {
         </button>
       </div>
 
+      <div className="staff-filters">
+        <label className="staff-search">
+          <FiSearch aria-hidden="true" />
+          <input
+            type="search"
+            value={staffSearch}
+            onChange={(event) => setStaffSearch(event.target.value)}
+            placeholder={t('Search name, email, or phone...')}
+            aria-label={t('Search name, email, or phone...')}
+          />
+          {staffSearch && (
+            <button type="button" aria-label={t('Clear search')} onClick={() => setStaffSearch('')}>
+              <FiX aria-hidden="true" />
+            </button>
+          )}
+        </label>
+        <label className="staff-status-filter">
+          <span>{t('Status')}</span>
+          <select
+            value={staffStatusFilter}
+            onChange={(event) => setStaffStatusFilter(event.target.value)}
+            aria-label={t('Filter staff by status')}
+          >
+            <option value="all">{t('All')}</option>
+            <option value="available">{t('Available')}</option>
+            <option value="inactive">{t('Inactive')}</option>
+          </select>
+        </label>
+        <span className="staff-filter-count">
+          {filteredStaff.length} {t('staff members')}
+        </span>
+      </div>
+
       <div className="staff-grid">
         {activeSection === 'cooks' && staffPagination.pageItems.map(member =>
           renderStaffCard(member, 'cook', [
-            { field: 'assignedOrders', label: 'Active' },
+            { field: 'assignedOrders', label: 'Active Orders' },
             { field: 'completedOrders', label: 'Completed' },
           ])
         )}
 
         {activeSection === 'delivery' && staffPagination.pageItems.map(member =>
           renderStaffCard(member, 'delivery', [
-            { field: 'assignedOrders', label: 'Active' },
+            { field: 'assignedOrders', label: 'Assigned' },
             { field: 'completedOrders', label: 'Delivered' },
           ])
         )}
@@ -520,14 +578,16 @@ const StaffTab = () => {
           renderStaffCard(member, 'admin')
         )}
       </div>
-      <Pagination
-        currentPage={staffPagination.currentPage}
-        pageSize={staffPagination.pageSize}
-        totalItems={staffPagination.totalItems}
-        onPageChange={staffPagination.setPage}
-      />
+      {staffPagination.totalItems > 0 && (
+        <Pagination
+          currentPage={staffPagination.currentPage}
+          pageSize={staffPagination.pageSize}
+          totalItems={staffPagination.totalItems}
+          onPageChange={staffPagination.setPage}
+        />
+      )}
 
-      {staff[activeSection].length === 0 && (
+      {filteredStaff.length === 0 && (
         <div className="empty-state">
           <div className="empty-icon">
             {activeSection === 'cooks' ? 'Chef'
@@ -537,8 +597,16 @@ const StaffTab = () => {
                     : activeSection === 'supplyChain' ? 'Supply Chain'
                       : 'Admin'}
           </div>
-          <h3>{t('No staff members found')}</h3>
-          <p>{t('Click "Add New Staff" to add a staff member.')}</p>
+          <h3>
+            {currentStaff.length === 0
+              ? t('No staff members found')
+              : t('No staff match your search and status filters')}
+          </h3>
+          <p>
+            {currentStaff.length === 0
+              ? t('Click "Add New Staff" to add a staff member.')
+              : t('Try changing your search or status filter.')}
+          </p>
         </div>
       )}
     </div>

@@ -288,24 +288,6 @@
   letter-spacing: 0.5px;
 }
 
-/* Role Badge */
-.role-badge-container {
-  margin-top: 16px;
-}
-
-.role-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 14px;
-  background: linear-gradient(135deg, #6366f1, #4f46e5);
-  color: white;
-  border-radius: 20px;
-  font-size: 13px;
-  font-weight: 600;
-  box-shadow: 0 2px 6px rgba(99, 102, 241, 0.25);
-}
-
 /* Permissions Section */
 .staff-permissions {
   padding: 16px 20px;
@@ -822,6 +804,101 @@
   color: var(--staff-brand);
 }
 
+.staff-tab .staff-filters {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  margin: -7px 0 18px;
+  padding: 12px;
+  border: 1px solid var(--staff-line);
+  border-radius: 12px;
+  background: #fffdfa;
+}
+
+.staff-tab .staff-search {
+  display: flex;
+  min-width: 180px;
+  min-height: 40px;
+  flex: 1;
+  align-items: center;
+  gap: 9px;
+  padding: 0 11px;
+  border: 1px solid #e8dfd3;
+  border-radius: 8px;
+  background: #fff;
+  color: #8a7c6d;
+}
+
+.staff-tab .staff-search:focus-within {
+  border-color: #b7c8b8;
+  box-shadow: 0 0 0 3px rgba(40, 116, 81, 0.08);
+}
+
+.staff-tab .staff-search > svg {
+  flex: 0 0 auto;
+  font-size: 15px;
+}
+
+.staff-tab .staff-search input {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--staff-ink);
+  font: inherit;
+  font-size: 0.8rem;
+}
+
+.staff-tab .staff-search input::placeholder {
+  color: #9a8d7e;
+}
+
+.staff-tab .staff-search input:focus-visible {
+  outline: 0;
+}
+
+.staff-tab .staff-search button {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #75695d;
+  cursor: pointer;
+}
+
+.staff-tab .staff-status-filter {
+  display: grid;
+  min-width: 150px;
+  gap: 4px;
+  color: var(--staff-muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.staff-tab .staff-status-filter select {
+  min-height: 40px;
+  padding: 0 30px 0 10px;
+  border: 1px solid #e8dfd3;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--staff-ink);
+  font: inherit;
+  font-size: 0.78rem;
+}
+
+.staff-tab .staff-filter-count {
+  margin: 0 4px 11px auto;
+  color: var(--staff-muted);
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
 .staff-tab .staff-grid {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
   align-items: stretch;
@@ -851,33 +928,40 @@
 .staff-tab .staff-card[data-role="supply_chain"] { --role-accent: #287451; --role-tint: #eaf4ed; }
 
 .staff-tab .staff-card-header {
-  min-height: 100px;
+  min-height: 104px;
   padding: 20px;
   gap: 14px;
-  background: linear-gradient(120deg, var(--role-tint, #f5f0e8), #fff);
-  border-bottom: 1px solid var(--staff-line);
+  background: var(--role-accent, #76502f);
+  border-bottom: 0;
 }
 
 .staff-tab .staff-avatar {
   width: 54px;
   height: 54px;
-  border: 1px solid rgba(80, 60, 40, 0.14);
-  border-color: color-mix(in srgb, var(--role-accent, #76502f) 22%, white);
-  border-radius: 15px;
-  background: var(--role-tint, #f5f0e8);
+  overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+  background: #fff;
   color: var(--role-accent, #76502f);
   box-shadow: none;
   backdrop-filter: none;
-  font-size: 0.7rem;
+  font-size: 1rem;
   font-weight: 800;
   letter-spacing: 0.035em;
   text-align: center;
-  text-transform: uppercase;
+}
+
+.staff-tab .staff-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
 }
 
 .staff-tab .staff-info h3 {
   margin-bottom: 8px;
-  color: var(--staff-ink);
+  color: #FFFFFF;
   font-size: 1.02rem;
   font-weight: 720;
   letter-spacing: -0.015em;
@@ -939,26 +1023,12 @@
 }
 
 .staff-tab .stat-label {
+  display: block;
+  margin-top: 4px;
   color: var(--staff-muted);
   font-size: 0.64rem;
   letter-spacing: 0.055em;
-}
-
-.staff-tab .role-badge-container {
-  margin-top: 14px;
-}
-
-.staff-tab .role-badge {
-  padding: 5px 10px;
-  border: 1px solid rgba(80, 60, 40, 0.14);
-  border-color: color-mix(in srgb, var(--role-accent, #76502f) 19%, white);
-  background: var(--role-tint, #f5f0e8);
-  color: var(--role-accent, #76502f);
-  box-shadow: none;
-  font-size: 0.68rem;
-  font-weight: 750;
-  letter-spacing: 0.045em;
-  text-transform: uppercase;
+  line-height: 1.35;
 }
 
 .staff-tab .staff-permissions {
@@ -977,6 +1047,7 @@
 
 .staff-tab .permission-badges {
   gap: 6px;
+  align-content: flex-start;
 }
 
 .staff-tab .permission-badge {
@@ -995,6 +1066,28 @@
   border-color: #c9aa87;
   background: #fff;
   color: var(--staff-brand);
+}
+
+.staff-tab .permission-more {
+  display: inline-flex;
+  min-height: 25px;
+  align-items: center;
+  padding: 4px 8px;
+  border: 1px dashed #cbbba8;
+  border-radius: 6px;
+  background: #f7f2eb;
+  color: #6b5947;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.staff-tab .permission-more:hover {
+  border-color: #b3987b;
+  background: #efe7dc;
+  color: #4d3e2f;
 }
 
 .staff-tab .staff-card-footer {
@@ -1188,6 +1281,18 @@
     padding: 16px;
   }
 
+  .staff-tab .staff-filters {
+    flex-wrap: wrap;
+  }
+
+  .staff-tab .staff-search {
+    flex-basis: 100%;
+  }
+
+  .staff-tab .staff-filter-count {
+    margin: 0 0 10px auto;
+  }
+
   .staff-tab-header {
     align-items: flex-start;
   }
@@ -1223,6 +1328,21 @@
 @media (max-width: 480px) {
   .staff-tab {
     padding: 12px;
+  }
+
+  .staff-tab .staff-filters {
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .staff-tab .staff-status-filter {
+    flex: 1;
+  }
+
+  .staff-tab .staff-filter-count {
+    width: 100%;
+    margin: 0 0 2px;
+    text-align: right;
   }
 
   .staff-tab .staff-card-header {
