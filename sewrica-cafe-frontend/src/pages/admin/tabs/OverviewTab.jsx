@@ -152,7 +152,7 @@ const OverviewTab = ({ stats, onRefresh, refreshing = false, onNavigate }) => {
     0,
     ...topMenuItems.map((item) => String(item.name || '').length)
   );
-  const itemNameAxisWidth = Math.min(280, Math.max(140, Math.ceil(maxItemNameLength * 7.2)));
+  const itemNameAxisWidth = Math.min(240, Math.max(130, Math.ceil(maxItemNameLength * 7.5)));
   const locale = language === 'am' ? 'am-ET' : language === 'om' ? 'om-ET' : 'en-US';
   const updatedTime = lastUpdated
     ? lastUpdated.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
@@ -260,14 +260,14 @@ const OverviewTab = ({ stats, onRefresh, refreshing = false, onNavigate }) => {
                 <CartesianGrid stroke="#E5E7EB" strokeDasharray="4 5" vertical={false} />
                 <XAxis
                   dataKey="label"
-                  tick={{ fontSize: 11, fill: '#667085' }}
+                  tick={{ fontSize: 12, fill: '#667085' }}
                   axisLine={{ stroke: '#D7DEE5' }}
                   tickLine={false}
                 />
                 <YAxis
                   yAxisId="orders"
                   allowDecimals={false}
-                  tick={{ fontSize: 11, fill: '#667085' }}
+                  tick={{ fontSize: 12, fill: '#667085' }}
                   axisLine={false}
                   tickLine={false}
                 />
@@ -277,7 +277,7 @@ const OverviewTab = ({ stats, onRefresh, refreshing = false, onNavigate }) => {
                   domain={[0, dailyRevenueTicks[dailyRevenueTicks.length - 1]]}
                   ticks={dailyRevenueTicks}
                   tickFormatter={formatAxisThousands}
-                  tick={{ fontSize: 11, fill: '#667085' }}
+                  tick={{ fontSize: 12, fill: '#667085' }}
                   axisLine={false}
                   tickLine={false}
                   width={48}
@@ -392,7 +392,7 @@ const OverviewTab = ({ stats, onRefresh, refreshing = false, onNavigate }) => {
                   domain={[0, menuRevenueTicks[menuRevenueTicks.length - 1]]}
                   ticks={menuRevenueTicks}
                   tickFormatter={formatAxisThousands}
-                  tick={{ fontSize: 11, fill: '#667085' }}
+                  tick={{ fontSize: 12, fill: '#667085' }}
                   axisLine={{ stroke: '#D7DEE5' }}
                   tickLine={false}
                 />
@@ -401,7 +401,7 @@ const OverviewTab = ({ stats, onRefresh, refreshing = false, onNavigate }) => {
                   dataKey="name"
                   width={itemNameAxisWidth}
                   interval={0}
-                  tick={{ fontSize: 11, fill: '#344054' }}
+                  tick={{ fontSize: 12, fill: '#344054' }}
                   axisLine={false}
                   tickLine={false}
                 />
