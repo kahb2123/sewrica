@@ -10,6 +10,10 @@ const { requirePagePermission } = require('../middleware/roleMiddleware');
 const bcrypt = require('bcryptjs');
 const { isValidObjectId } = require('../models/documentModel');
 const { getUnifiedReport, buildCsv, buildPdf } = require('../services/reportService');
+const {
+  referenceIdExpression,
+  referenceIdClauses
+} = require('../utils/orderReference');
 
 
 // Protect admin routes; read-only reports are available to roles with report access.
@@ -184,11 +188,70 @@ router.get('/staff', async (req, res) => {
     const staff = await User.find(query)
       .select('-password')
       .sort({ createdAt: -1 });
+    const countPipeline = (field, activeCondition, completedCondition) => [
+      { $match: { [field]: { $ne: null } } },
+      {
+        $group: {
+          _id: referenceIdExpression(field),
+          assignedOrders: { $sum: { $cond: [activeCondition, 1, 0] } },
+          completedOrders: { $sum: { $cond: [completedCondition, 1, 0] } }
+        }
+      }
+    ];
+    const [orderCounts = {}] = await Order.aggregate([
+      {
+        $facet: {
+          chefs: countPipeline(
+            'assignedChef',
+            { $not: [{ $in: ['$status', ['ready', 'delivered', 'cancelled']] }] },
+            { $in: ['$status', ['ready', 'delivered']] }
+          ),
+          delivery: countPipeline(
+            'assignedDelivery',
+            { $not: [{ $in: ['$status', ['delivered', 'cancelled']] }] },
+            { $eq: ['$status', 'delivered'] }
+          ),
+          waiters: countPipeline(
+            'assignedWaiter',
+            {
+              $and: [
+                { $eq: ['$waiterCompletedAt', null] },
+                { $ne: ['$status', 'cancelled'] }
+              ]
+            },
+            { $ne: ['$waiterCompletedAt', null] }
+          ),
+          cashiers: countPipeline(
+            'processedBy',
+            { $ne: ['$paymentStatus', 'completed'] },
+            { $eq: ['$paymentStatus', 'completed'] }
+          )
+        }
+      }
+    ]);
+
+    const toCountMap = (rows = []) =>
+      new Map(rows.map((row) => [String(row._id), row]));
+    const countsByRole = {
+      cook: toCountMap(orderCounts.chefs),
+      chef: toCountMap(orderCounts.chefs),
+      delivery: toCountMap(orderCounts.delivery),
+      waiter: toCountMap(orderCounts.waiters),
+      cashier: toCountMap(orderCounts.cashiers)
+    };
+    const staffWithCounts = staff.map((member) => {
+      const counts = countsByRole[member.role]?.get(String(member._id));
+      return {
+        ...member,
+        assignedOrders: counts?.assignedOrders || 0,
+        completedOrders: counts?.completedOrders || 0
+      };
+    });
     
     res.json({
       success: true,
       count: staff.length,
-      staff
+      staff: staffWithCounts
     });
   } catch (error) {
     console.error('Error fetching staff:', error);
@@ -825,18 +888,22 @@ router.get('/reports/staff-performance', async (req, res) => {
 
     const match = { ...(Object.keys(range).length ? { createdAt: range } : {}) };
 
-    const [cashierData, chefData, deliveryData, allStaff] = await Promise.all([
+    const [cashierData, chefData, deliveryData, waiterData, allStaff] = await Promise.all([
       Order.aggregate([
         { $match: { ...match, processedBy: { $ne: null } } },
-        { $group: { _id: '$processedBy', totalOrders: { $sum: 1 }, totalRevenue: { $sum: '$totalAmount' } } }
+        { $group: { _id: referenceIdExpression('processedBy'), totalOrders: { $sum: 1 }, totalRevenue: { $sum: '$totalAmount' } } }
       ]),
       Order.aggregate([
         { $match: { ...match, assignedChef: { $ne: null } } },
-        { $group: { _id: '$assignedChef', totalOrders: { $sum: 1 }, totalRevenue: { $sum: '$totalAmount' } } }
+        { $group: { _id: referenceIdExpression('assignedChef'), totalOrders: { $sum: 1 }, totalRevenue: { $sum: '$totalAmount' } } }
       ]),
       Order.aggregate([
         { $match: { ...match, assignedDelivery: { $ne: null } } },
-        { $group: { _id: '$assignedDelivery', totalOrders: { $sum: 1 }, totalRevenue: { $sum: '$totalAmount' } } }
+        { $group: { _id: referenceIdExpression('assignedDelivery'), totalOrders: { $sum: 1 }, totalRevenue: { $sum: '$totalAmount' } } }
+      ]),
+      Order.aggregate([
+        { $match: { ...match, assignedWaiter: { $ne: null } } },
+        { $group: { _id: referenceIdExpression('assignedWaiter'), totalOrders: { $sum: 1 }, totalRevenue: { $sum: '$totalAmount' } } }
       ]),
       User.find({ isActive: true, role: { $in: ['cook', 'delivery', 'cashier', 'waiter'] } }).lean()
     ]);
@@ -844,7 +911,7 @@ router.get('/reports/staff-performance', async (req, res) => {
     const allStaffIds = new Set();
     const mergedMap = new Map();
 
-    [cashierData, chefData, deliveryData].forEach((dataList) => {
+    [cashierData, chefData, deliveryData, waiterData].forEach((dataList) => {
       dataList.forEach((row) => {
         const id = String(row._id);
         allStaffIds.add(id);
@@ -958,25 +1025,28 @@ router.get('/reports/export', async (req, res) => {
       ]);
     } else {
       const staffFilter = staffId && isValidObjectId(staffId)
-        ? { $or: [
-            { processedBy: String(staffId) },
-            { assignedChef: String(staffId) },
-            { assignedDelivery: String(staffId) }
-          ] }
+        ? {
+            $or: ['processedBy', 'assignedChef', 'assignedDelivery', 'assignedWaiter']
+              .flatMap((field) => referenceIdClauses(field, staffId))
+          }
         : {};
 
-      const [cashierRows, chefRows, deliveryRows, allStaffList] = await Promise.all([
+      const [cashierRows, chefRows, deliveryRows, waiterRows, allStaffList] = await Promise.all([
         Order.aggregate([
           { $match: { ...staffFilter, processedBy: { $ne: null } } },
-          { $group: { _id: '$processedBy', totalOrders: { $sum: 1 }, totalRevenue: { $sum: '$totalAmount' } } }
+          { $group: { _id: referenceIdExpression('processedBy'), totalOrders: { $sum: 1 }, totalRevenue: { $sum: '$totalAmount' } } }
         ]),
         Order.aggregate([
           { $match: { ...staffFilter, assignedChef: { $ne: null } } },
-          { $group: { _id: '$assignedChef', totalOrders: { $sum: 1 }, totalRevenue: { $sum: '$totalAmount' } } }
+          { $group: { _id: referenceIdExpression('assignedChef'), totalOrders: { $sum: 1 }, totalRevenue: { $sum: '$totalAmount' } } }
         ]),
         Order.aggregate([
           { $match: { ...staffFilter, assignedDelivery: { $ne: null } } },
-          { $group: { _id: '$assignedDelivery', totalOrders: { $sum: 1 }, totalRevenue: { $sum: '$totalAmount' } } }
+          { $group: { _id: referenceIdExpression('assignedDelivery'), totalOrders: { $sum: 1 }, totalRevenue: { $sum: '$totalAmount' } } }
+        ]),
+        Order.aggregate([
+          { $match: { ...staffFilter, assignedWaiter: { $ne: null } } },
+          { $group: { _id: referenceIdExpression('assignedWaiter'), totalOrders: { $sum: 1 }, totalRevenue: { $sum: '$totalAmount' } } }
         ]),
         User.find({ isActive: true, role: { $in: ['cook', 'delivery', 'cashier', 'waiter'] } }).lean()
       ]);
@@ -985,7 +1055,7 @@ router.get('/reports/export', async (req, res) => {
       (allStaffList || []).forEach((u) => staffIdMap.set(String(u._id), u));
 
       const mergedMap = new Map();
-      [cashierRows, chefRows, deliveryRows].forEach((dataList) => {
+      [cashierRows, chefRows, deliveryRows, waiterRows].forEach((dataList) => {
         dataList.forEach((row) => {
           const id = String(row._id);
           const existing = mergedMap.get(id) || { totalOrders: 0, totalRevenue: 0 };
@@ -1085,11 +1155,8 @@ router.get('/reports/staff/:staffId', async (req, res) => {
         User.findById(staffId, 'name role email phone').lean(),
         Order.find({
           ...dateMatch,
-          $or: [
-            { processedBy: staffObjId },
-            { assignedChef: staffObjId },
-            { assignedDelivery: staffObjId }
-          ]
+          $or: ['processedBy', 'assignedChef', 'assignedDelivery', 'assignedWaiter']
+            .flatMap((field) => referenceIdClauses(field, staffObjId))
         }).select('orderNumber dailyOrderNumber status paymentStatus totalAmount items createdAt').lean()
       ]);
     } catch (queryError) {

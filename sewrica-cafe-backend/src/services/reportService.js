@@ -9,6 +9,10 @@
 const Order = require('../models/Order');
 const User = require('../models/User');
 const Expense = require('../models/Expense');
+const {
+  referenceIdExpression,
+  referenceIdMatch
+} = require('../utils/orderReference');
 
 // Ethiopia Time. Grouping and day boundaries must follow the cafe's local day,
 // not UTC, or a "daily" report is offset by three hours.
@@ -217,14 +221,17 @@ const getOrderFacets = async (start, end) => {
 // ========== STAFF FIGURES (one round trip) ==========
 
 const getStaffPerformance = async (start, end, roleFilter) => {
-  const range = { createdAt: { $gte: start, $lt: end } };
+  const createdAt = {};
+  if (start) createdAt.$gte = start;
+  if (end) createdAt.$lt = end;
+  const range = Object.keys(createdAt).length ? { createdAt } : {};
 
   const [chefs, delivery, cashiers, waiters] = await Promise.all([
     Order.aggregate([
       { $match: { ...range, assignedChef: { $ne: null } } },
       {
         $group: {
-          _id: '$assignedChef',
+          _id: referenceIdExpression('assignedChef'),
           totalOrders: { $sum: 1 },
           completed: { $sum: { $cond: [{ $in: ['$status', ['ready', 'delivered']] }, 1, 0] } },
           cancelled: { $sum: { $cond: [{ $eq: ['$status', 'cancelled'] }, 1, 0] } },
@@ -240,7 +247,7 @@ const getStaffPerformance = async (start, end, roleFilter) => {
       { $match: { ...range, assignedDelivery: { $ne: null } } },
       {
         $group: {
-          _id: '$assignedDelivery',
+          _id: referenceIdExpression('assignedDelivery'),
           totalOrders: { $sum: 1 },
           completed: { $sum: { $cond: [{ $eq: ['$status', 'delivered'] }, 1, 0] } },
           cancelled: { $sum: { $cond: [{ $eq: ['$status', 'cancelled'] }, 1, 0] } },
@@ -255,10 +262,11 @@ const getStaffPerformance = async (start, end, roleFilter) => {
       // Only orders this cashier actually processed. Previously this matched every
       // paid order, so every cashier was credited with the whole cafe's revenue.
       { $match: { ...range, processedBy: { $ne: null } } },
+      { $addFields: { processorId: referenceIdExpression('processedBy') } },
       {
         $lookup: {
           from: 'users',
-          localField: 'processedBy',
+          localField: 'processorId',
           foreignField: '_id',
           as: 'processor'
         }
@@ -266,7 +274,7 @@ const getStaffPerformance = async (start, end, roleFilter) => {
       { $match: { 'processor.role': 'cashier' } },
       {
         $group: {
-          _id: '$processedBy',
+          _id: '$processorId',
           totalOrders: { $sum: 1 },
           completed: { $sum: { $cond: [{ $eq: ['$paymentStatus', PAID] }, 1, 0] } },
           cancelled: { $sum: { $cond: [{ $eq: ['$status', 'cancelled'] }, 1, 0] } },
@@ -282,7 +290,7 @@ const getStaffPerformance = async (start, end, roleFilter) => {
       { $match: { ...range, assignedWaiter: { $ne: null } } },
       {
         $group: {
-          _id: '$assignedWaiter',
+          _id: referenceIdExpression('assignedWaiter'),
           totalOrders: { $sum: 1 },
           completed: { $sum: { $cond: [{ $eq: ['$paymentStatus', PAID] }, 1, 0] } },
           cancelled: { $sum: { $cond: [{ $eq: ['$status', 'cancelled'] }, 1, 0] } },
@@ -341,13 +349,17 @@ const getStaffPerformance = async (start, end, roleFilter) => {
  *   waiter   -> waiter tasks the admin assigned via assignedWaiter
  */
 const getStaffDetail = async (staffId, start, end) => {
-  const range = { createdAt: { $gte: start, $lt: end } };
+  const createdAt = {};
+  if (start) createdAt.$gte = start;
+  if (end) createdAt.$lt = end;
+  const range = Object.keys(createdAt).length ? { createdAt } : {};
 
   const member = await User.findById(staffId, 'name role email phone').lean();
   if (!member) return null;
 
   const role = member.role;
   const includeRevenue = hasRevenueAttribution(role);
+  const completedStatuses = role === 'delivery' ? ['delivered'] : ['ready', 'delivered'];
   const assignmentField = role === 'cook'
     ? 'assignedChef'
     : role === 'delivery'
@@ -356,9 +368,18 @@ const getStaffDetail = async (staffId, start, end) => {
         ? 'assignedWaiter'
         : 'processedBy';
 
-  // Aggregation pipelines do not cast string IDs to ObjectIds like Mongoose
-  // queries do. Use the ObjectId from the loaded staff document for both paths.
-  const match = { ...range, [assignmentField]: member._id };
+  // Match both scalar IDs and references that were persisted as populated objects.
+  const assignmentMatch = referenceIdMatch(assignmentField, member._id);
+  const match = { ...range, ...assignmentMatch };
+  const deliveryStartedAt = {
+    $ifNull: ['$deliveryStartedAt', '$cookingStartedAt']
+  };
+  const hasDeliveryDuration = {
+    $and: [
+      { $gt: ['$deliveryCompletedAt', null] },
+      { $gt: [deliveryStartedAt, null] }
+    ]
+  };
 
   const [items, daily, orders, assignedAt] = await Promise.all([
     Order.aggregate([
@@ -374,7 +395,7 @@ const getStaffDetail = async (staffId, start, end) => {
           _id: dayString('createdAt'),
           count: { $sum: 1 },
           totalAmount: { $sum: { $ifNull: ['$totalAmount', 0] } },
-          completed: { $sum: { $cond: [{ $in: ['$status', ['ready', 'delivered']] }, 1, 0] } },
+          completed: { $sum: { $cond: [{ $in: ['$status', completedStatuses] }, 1, 0] } },
           cancelled: { $sum: { $cond: [{ $eq: ['$status', 'cancelled'] }, 1, 0] } },
           paid: { $sum: { $cond: [{ $eq: ['$paymentStatus', PAID] }, 1, 0] } },
           paidAmount: {
@@ -398,8 +419,8 @@ const getStaffDetail = async (staffId, start, end) => {
           deliveryTimeSum: {
             $sum: {
               $cond: [
-                { $and: [{ $gt: ['$deliveryCompletedAt', null] }, { $gt: ['$cookingStartedAt', null] }] },
-                { $subtract: ['$deliveryCompletedAt', '$cookingStartedAt'] },
+                hasDeliveryDuration,
+                { $subtract: ['$deliveryCompletedAt', deliveryStartedAt] },
                 0
               ]
             }
@@ -407,7 +428,7 @@ const getStaffDetail = async (staffId, start, end) => {
           deliveryTimeCount: {
             $sum: {
               $cond: [
-                { $and: [{ $gt: ['$deliveryCompletedAt', null] }, { $gt: ['$cookingStartedAt', null] }] },
+                hasDeliveryDuration,
                 1,
                 0
               ]
@@ -423,7 +444,7 @@ const getStaffDetail = async (staffId, start, end) => {
       .limit(60)
       .select('orderNumber dailyOrderNumber items status paymentStatus paymentMethod totalAmount createdAt cookingStartedAt cookingCompletedAt cookingTime deliveryCompletedAt assignedAt')
       .lean(),
-    Order.findOne({ [assignmentField]: staffId })
+    Order.findOne(referenceIdMatch(assignmentField, staffId))
       .sort({ createdAt: 1 })
       .select('createdAt')
       .lean()
@@ -469,7 +490,7 @@ const getStaffDetail = async (staffId, start, end) => {
         ...orders.map((order) => Number(order.cookingTime) || 0).filter((value) => value > 0),
         0
       ),
-      totalDeliveries: role === 'delivery' ? totalOrders : undefined,
+      totalDeliveries: role === 'delivery' ? completedOrders : undefined,
       totalAmount: role === 'delivery' ? round2(totalAmount) : undefined,
       totalDeliveryTime: role === 'delivery' ? Math.round(deliveryTimeSum / 60000) : undefined,
       averageDeliveryTime: role === 'delivery'
@@ -511,6 +532,9 @@ const getStaffDetail = async (staffId, start, end) => {
 
 const getUnifiedReport = async ({ start, end, role, staffId, section } = {}) => {
   const range = buildDateRange(start, end);
+  const hasExplicitDateRange = Boolean(start || end);
+  const staffStart = hasExplicitDateRange ? range.start : undefined;
+  const staffEnd = hasExplicitDateRange ? range.end : undefined;
   const wantSales = !section || section === 'sales';
   const wantItems = !section || section === 'items';
   const wantStaff = !section || section === 'staff';
@@ -518,8 +542,8 @@ const getUnifiedReport = async ({ start, end, role, staffId, section } = {}) => 
   const needsFacets = wantSales || wantItems;
   const [facets, staff, staffDetail, staffOnlyTotals] = await Promise.all([
     needsFacets ? getOrderFacets(range.start, range.end) : Promise.resolve({}),
-    wantStaff ? getStaffPerformance(range.start, range.end, role) : Promise.resolve([]),
-    staffId ? getStaffDetail(staffId, range.start, range.end) : Promise.resolve(null),
+    wantStaff ? getStaffPerformance(staffStart, staffEnd, role) : Promise.resolve([]),
+    staffId ? getStaffDetail(staffId, staffStart, staffEnd) : Promise.resolve(null),
     wantStaff && !needsFacets ? getOrderTotals(range.start, range.end) : Promise.resolve(null)
   ]);
 
