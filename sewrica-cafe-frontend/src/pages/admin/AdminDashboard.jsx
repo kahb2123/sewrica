@@ -1,5 +1,5 @@
 // src/pages/admin/AdminDashboard.jsx
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { adminService } from '../../services/api';
@@ -70,6 +70,8 @@ const AdminDashboard = () => {
     todayRevenue: 0
   });
   const [loading, setLoading] = useState(true);
+  const [refreshingStats, setRefreshingStats] = useState(false);
+  const dashboardStatsLoaded = useRef(false);
 
   useEffect(() => {
     setActiveTab(isTvMode ? 'kitchen' : getAdminTabFromSearch(location.search));
@@ -147,8 +149,10 @@ const AdminDashboard = () => {
   };
 
   const fetchDashboardStats = async () => {
+    const isInitialLoad = !dashboardStatsLoaded.current;
     try {
-      setLoading(true);
+      if (isInitialLoad) setLoading(true);
+      else setRefreshingStats(true);
       console.log('🔍 Fetching stats from API...');
       const data = await adminService.getStats();
       console.log('✅ Stats received from API:', data);
@@ -177,14 +181,23 @@ const AdminDashboard = () => {
         toast.warning('Using cached data - API connection issue');
       }
     } finally {
+      dashboardStatsLoaded.current = true;
       setLoading(false);
+      setRefreshingStats(false);
     }
   };
 
 const renderContent = () => {
     switch(activeTab) {
       case 'overview':
-        return <OverviewTab stats={stats} onRefresh={fetchDashboardStats} />;
+        return (
+          <OverviewTab
+            stats={stats}
+            onRefresh={fetchDashboardStats}
+            refreshing={refreshingStats}
+            onNavigate={handleMenuClick}
+          />
+        );
       case 'orders':
         return <OrdersTab />;
       case 'kitchen':
@@ -213,7 +226,14 @@ const renderContent = () => {
       case 'permissions':
         return <PermissionsTab />;
       default:
-        return <OverviewTab stats={stats} onRefresh={fetchDashboardStats} />;
+        return (
+          <OverviewTab
+            stats={stats}
+            onRefresh={fetchDashboardStats}
+            refreshing={refreshingStats}
+            onNavigate={handleMenuClick}
+          />
+        );
     }
   };
 
