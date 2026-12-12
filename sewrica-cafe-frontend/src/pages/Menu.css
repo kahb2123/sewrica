@@ -3747,47 +3747,6 @@
   -webkit-line-clamp: 2;
 }
 
-/* Category pills below the section header (synced with the toolbar dropdown) */
-.menu-category-pills {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  margin-bottom: 28px;
-}
-
-.menu-category-pill {
-  padding: 8px 18px;
-  border: 1px solid #EAE5DC;
-  border-radius: 999px;
-  background: #FAF8F5;
-  color: var(--primary-dark);
-  cursor: pointer;
-  font: inherit;
-  white-space: nowrap;
-  transition: var(--transition);
-}
-
-.menu-category-pill:hover {
-  border-color: var(--primary-gold);
-  color: var(--primary-dark);
-}
-
-.menu-category-pill:focus-visible {
-  outline: 3px solid rgba(212, 175, 55, 0.35);
-  outline-offset: 2px;
-}
-
-.menu-category-pill.active {
-  background: var(--primary-dark);
-  border-color: var(--primary-dark);
-  color: white;
-}
-
-.menu-category-pill.active:hover {
-  border-color: var(--primary-dark);
-}
-
 /* Inline quantity stepper that replaces "+ Add" once an item is in the cart */
 .card-quantity-stepper {
   display: inline-flex;

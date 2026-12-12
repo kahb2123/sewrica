@@ -69,12 +69,6 @@ const Menu = () => {
     `${activeCategory}|${searchTerm}|${JSON.stringify(filters)}`
   );
   const displayedCategories = [...new Set([...categories, 'soft-drinks', 'hot-drinks'])];
-  // Unique categories actually present in the loaded items, in dropdown order.
-  const menuCategories = [...new Set(menuItems.map(item => item.category).filter(Boolean))];
-  const pillCategories = [...new Set([
-    ...displayedCategories.filter(category => menuCategories.includes(category)),
-    ...menuCategories.filter(category => !displayedCategories.includes(category))
-  ])];
   const getLocalizedItemName = (item) => (
     language === 'am' ? item.nameAm || item.name : item.name
   );
@@ -654,30 +648,6 @@ const Menu = () => {
               {filteredItems.length} {t('items available')}
             </p>
           </div>
-
-          {menuItems.length > 0 && (
-            <div className="menu-category-pills" role="group" aria-label={t('Filter by category')}>
-              <button
-                type="button"
-                className={`menu-category-pill${activeCategory === 'all' ? ' active' : ''}`}
-                aria-pressed={activeCategory === 'all'}
-                onClick={() => setActiveCategory('all')}
-              >
-                {t('All')}
-              </button>
-              {pillCategories.map(category => (
-                <button
-                  key={category}
-                  type="button"
-                  className={`menu-category-pill${activeCategory === category ? ' active' : ''}`}
-                  aria-pressed={activeCategory === category}
-                  onClick={() => setActiveCategory(category)}
-                >
-                  {getCategoryLabel(category)}
-                </button>
-              ))}
-            </div>
-          )}
 
           {filteredItems.length === 0 ? (
             <div className="no-items">
