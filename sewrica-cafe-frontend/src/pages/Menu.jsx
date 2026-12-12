@@ -11,6 +11,7 @@ import { GiMeat, GiBowlOfRice, GiChickenLeg } from 'react-icons/gi';
 import { MdLocalPizza } from 'react-icons/md';
 import { IoFastFoodOutline } from 'react-icons/io5';
 import { RiTakeawayLine, RiRestaurantLine } from 'react-icons/ri';
+import { LuClock as Clock, LuFlame as Flame } from 'react-icons/lu';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { menuService, UPLOADS_URL } from '../services/api';
@@ -20,6 +21,20 @@ import usePagination from '../hooks/usePagination';
 import { useLanguage } from '../context/useLanguage';
 import { useCartCount } from '../hooks/useCartCount';
 import './Menu.css';
+
+const readCartQuantities = () => {
+  try {
+    const cart = JSON.parse(localStorage.getItem('cart')) || [];
+    return cart.reduce((quantities, cartItem) => {
+      if (cartItem && cartItem.id) {
+        quantities[cartItem.id] = cartItem.quantity || 0;
+      }
+      return quantities;
+    }, {});
+  } catch {
+    return {};
+  }
+};
 
 const Menu = () => {
   const { language, t } = useLanguage();
@@ -34,6 +49,8 @@ const Menu = () => {
   const [selectedItem, setSelectedItem] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [quantity, setQuantity] = useState(1);
+  const [specialInstructions, setSpecialInstructions] = useState('');
+  const [cartQuantities, setCartQuantities] = useState({});
   const [showFilters, setShowFilters] = useState(false);
   const [categories, setCategories] = useState([]);
   const [filters, setFilters] = useState({
@@ -52,12 +69,27 @@ const Menu = () => {
     `${activeCategory}|${searchTerm}|${JSON.stringify(filters)}`
   );
   const displayedCategories = [...new Set([...categories, 'soft-drinks', 'hot-drinks'])];
+  // Unique categories actually present in the loaded items, in dropdown order.
+  const menuCategories = [...new Set(menuItems.map(item => item.category).filter(Boolean))];
+  const pillCategories = [...new Set([
+    ...displayedCategories.filter(category => menuCategories.includes(category)),
+    ...menuCategories.filter(category => !displayedCategories.includes(category))
+  ])];
   const getLocalizedItemName = (item) => (
     language === 'am' ? item.nameAm || item.name : item.name
   );
   const getLocalizedPrepTime = (prepTime) => (
     language === 'am' ? prepTime.replace(/\bmin\b/gi, t('minutes')) : prepTime
   );
+  const isBeverageItem = (item) => {
+    const category = (item.category || '').toLowerCase();
+    if (/beverage|drink|bottled|water|soda|juice|cola/.test(category)) {
+      return true;
+    }
+    const name = (item.name || '').toLowerCase();
+    return /bottled water|water bottle|bottled drink|soft drink|\bsoda\b|\bcola\b/.test(name);
+  };
+  const syncCartQuantities = () => setCartQuantities(readCartQuantities());
 
   useEffect(() => {
     fetchMenuItems();
@@ -68,6 +100,14 @@ const Menu = () => {
   useEffect(() => {
     setImageErrors({});
   }, [activeCategory, searchTerm, filters]);
+
+  // Keep per-item cart quantities in sync for the card steppers
+  useEffect(() => {
+    setCartQuantities(readCartQuantities());
+    const handleCartUpdated = () => setCartQuantities(readCartQuantities());
+    window.addEventListener('cartUpdated', handleCartUpdated);
+    return () => window.removeEventListener('cartUpdated', handleCartUpdated);
+  }, []);
 
   const fetchMenuItems = async () => {
     setLoading(true);
@@ -209,6 +249,13 @@ const Menu = () => {
       filtered = filtered.filter(item => item.price <= Number(filters.maxPrice));
     }
 
+    // With "All" selected and no search, show signature/prepared dishes first
+    // and bottled water/beverages last (stable sort keeps menu order within each group).
+    if (activeCategory === 'all' && !searchTerm.trim()) {
+      const priorityTier = (item) => (isBeverageItem(item) ? 2 : (item.isSignature ? 0 : 1));
+      filtered.sort((a, b) => priorityTier(a) - priorityTier(b));
+    }
+
     setFilteredItems(filtered);
   };
 
@@ -247,6 +294,7 @@ const Menu = () => {
   const handleItemClick = (item) => {
     setSelectedItem(item);
     setQuantity(1);
+    setSpecialInstructions('');
     setShowModal(true);
     document.body.style.overflow = 'hidden';
   };
@@ -255,6 +303,7 @@ const Menu = () => {
     setShowModal(false);
     setSelectedItem(null);
     setQuantity(1);
+    setSpecialInstructions('');
     document.body.style.overflow = 'unset';
   };
 
@@ -263,9 +312,13 @@ const Menu = () => {
       const cart = JSON.parse(localStorage.getItem('cart')) || [];
       
       const existingItemIndex = cart.findIndex(i => i.id === item._id);
+      const notes = specialInstructions.trim();
       
       if (existingItemIndex >= 0) {
         cart[existingItemIndex].quantity += quantity;
+        if (notes) {
+          cart[existingItemIndex].specialInstructions = notes;
+        }
         toast.info(`${t('Updated cart quantity for')} ${getLocalizedItemName(item)}`);
       } else {
         cart.push({
@@ -275,12 +328,14 @@ const Menu = () => {
           price: item.price,
           image: item.image,
           quantity: quantity,
-          category: item.category
+          category: item.category,
+          ...(notes ? { specialInstructions: notes } : {})
         });
         toast.success(`${getLocalizedItemName(item)} ${t('added to cart')}`);
       }
       
       localStorage.setItem('cart', JSON.stringify(cart));
+      syncCartQuantities();
       window.dispatchEvent(new Event('cartUpdated'));
       closeModal();
       
@@ -315,11 +370,44 @@ const Menu = () => {
       }
       
       localStorage.setItem('cart', JSON.stringify(cart));
+      syncCartQuantities();
       window.dispatchEvent(new Event('cartUpdated'));
       
     } catch (error) {
       console.error('Error adding to cart:', error);
       toast.error(t('Failed to add item to cart'));
+    }
+  };
+
+  const updateCartItemQuantity = (item, nextQuantity) => {
+    try {
+      const cart = JSON.parse(localStorage.getItem('cart')) || [];
+      const existingItemIndex = cart.findIndex(i => i.id === item._id);
+
+      if (nextQuantity <= 0) {
+        if (existingItemIndex >= 0) {
+          cart.splice(existingItemIndex, 1);
+        }
+      } else if (existingItemIndex >= 0) {
+        cart[existingItemIndex].quantity = nextQuantity;
+      } else {
+        cart.push({
+          id: item._id,
+          name: item.name,
+          nameAm: item.nameAm,
+          price: item.price,
+          image: item.image,
+          quantity: nextQuantity,
+          category: item.category
+        });
+      }
+
+      localStorage.setItem('cart', JSON.stringify(cart));
+      syncCartQuantities();
+      window.dispatchEvent(new Event('cartUpdated'));
+    } catch (error) {
+      console.error('Error updating cart quantity:', error);
+      toast.error(t('Failed to update cart'));
     }
   };
 
@@ -367,12 +455,18 @@ const Menu = () => {
     return t(label);
   };
 
-  const getSpiceLevelIcon = (level) => {
-    switch(level?.toLowerCase()) {
-      case 'mild': return '🟢';
-      case 'medium': return '🟡';
-      case 'spicy': return '🔴';
-      default: return '⚪';
+  const getSpiceLevelLabel = (level) => {
+    switch (level?.toLowerCase()) {
+      case 'medium':
+        return 'Medium';
+      case 'spicy':
+      case 'hot':
+      case 'extra-spicy':
+      case 'extra hot':
+        return 'Spicy';
+      case 'mild':
+      default:
+        return 'Mild';
     }
   };
 
@@ -561,6 +655,30 @@ const Menu = () => {
             </p>
           </div>
 
+          {menuItems.length > 0 && (
+            <div className="menu-category-pills" role="group" aria-label={t('Filter by category')}>
+              <button
+                type="button"
+                className={`menu-category-pill${activeCategory === 'all' ? ' active' : ''}`}
+                aria-pressed={activeCategory === 'all'}
+                onClick={() => setActiveCategory('all')}
+              >
+                {t('All')}
+              </button>
+              {pillCategories.map(category => (
+                <button
+                  key={category}
+                  type="button"
+                  className={`menu-category-pill${activeCategory === category ? ' active' : ''}`}
+                  aria-pressed={activeCategory === category}
+                  onClick={() => setActiveCategory(category)}
+                >
+                  {getCategoryLabel(category)}
+                </button>
+              ))}
+            </div>
+          )}
+
           {filteredItems.length === 0 ? (
             <div className="no-items">
               <FaUtensils className="no-items-icon" />
@@ -614,9 +732,11 @@ const Menu = () => {
                     </p>
                     
                     <div className="menu-card-meta">
-                      <span className="prep-time">
-                        <FaRegClock /> {getLocalizedPrepTime(item.prepTime)}
-                      </span>
+                      {!isBeverageItem(item) && (
+                        <span className="prep-time">
+                          <FaRegClock /> {getLocalizedPrepTime(item.prepTime)}
+                        </span>
+                      )}
                       {item.isVegetarian && (
                         <span className="veg-icon" title={t('Vegetarian')}>
                           <FaLeaf />
@@ -631,13 +751,40 @@ const Menu = () => {
                     
                     <div className="menu-card-footer">
                       <span className="menu-card-price">ETB {item.price}</span>
-                      <button 
-                        className="quick-add-btn"
-                        onClick={(e) => quickAddToCart(item, e)}
-                        disabled={!item.isAvailable}
-                      >
-                        <FaShoppingCart /> {t('Add')}
-                      </button>
+                      {cartQuantities[item._id] ? (
+                        <div
+                          className="card-quantity-stepper"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <button
+                            type="button"
+                            className="card-qty-btn"
+                            aria-label={t('Decrease quantity')}
+                            onClick={() => updateCartItemQuantity(item, cartQuantities[item._id] - 1)}
+                            disabled={!item.isAvailable}
+                          >
+                            <FaMinus />
+                          </button>
+                          <span className="card-qty-value">{cartQuantities[item._id]}</span>
+                          <button
+                            type="button"
+                            className="card-qty-btn"
+                            aria-label={t('Increase quantity')}
+                            onClick={() => updateCartItemQuantity(item, cartQuantities[item._id] + 1)}
+                            disabled={!item.isAvailable}
+                          >
+                            <FaPlus />
+                          </button>
+                        </div>
+                      ) : (
+                        <button 
+                          className="quick-add-btn"
+                          onClick={(e) => quickAddToCart(item, e)}
+                          disabled={!item.isAvailable}
+                        >
+                          <FaShoppingCart /> {t('Add')}
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -731,14 +878,14 @@ const Menu = () => {
                     <div className="info-card">
                       <span className="info-card-label">{t('Prep Time')}</span>
                       <span className="info-card-value">
-                        <FaRegClock className="info-icon" /> {selectedItem.prepTime}
+                        <Clock className="info-icon" aria-hidden="true" /> {selectedItem.prepTime}
                       </span>
                     </div>
                     
                     <div className="info-card">
                       <span className="info-card-label">{t('Spice Level')}</span>
                       <span className="info-card-value spice">
-                        {getSpiceLevelIcon(selectedItem.spiceLevel)} {t(selectedItem.spiceLevel)}
+                        <Flame className="info-icon" aria-hidden="true" /> {t(getSpiceLevelLabel(selectedItem.spiceLevel))}
                       </span>
                     </div>
                   </div>
@@ -757,6 +904,19 @@ const Menu = () => {
                       </div>
                     </div>
                   )}
+                  
+                  {/* Special instructions */}
+                  <div className="modal-special-instructions">
+                    <input
+                      id="dish-special-instructions"
+                      type="text"
+                      value={specialInstructions}
+                      onChange={(e) => setSpecialInstructions(e.target.value)}
+                      placeholder={t('Special instructions (e.g., no onions, extra sauce)...')}
+                      aria-label={t('Special instructions')}
+                      maxLength={200}
+                    />
+                  </div>
                   
                   {/* Add to Cart Section */}
                   <div className="modal-cart-section">
@@ -782,8 +942,7 @@ const Menu = () => {
                       disabled={!selectedItem.isAvailable}
                     >
                       <FaShoppingCart className="btn-icon" />
-                      <span className="btn-text">{t('Add to Cart')}</span>
-                      <span className="btn-total">ETB {selectedItem.price * quantity}</span>
+                      <span className="btn-text">{`${t('Add to Cart')} · ETB ${(selectedItem.price * quantity).toLocaleString(undefined, { maximumFractionDigits: 2 })}`}</span>
                     </button>
                   </div>
                 </div>

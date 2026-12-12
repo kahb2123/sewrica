@@ -3723,3 +3723,165 @@
     padding-bottom: 100px;
   }
 }
+
+/* ========== Customer menu polish (added last so it wins over earlier refinements) ========== */
+
+/* Off-white menu cards with warm border and soft hover elevation */
+.menu-page .menu-card {
+  background: #FAF8F5;
+  border: 1px solid #EAE5DC;
+  box-shadow: 0 8px 24px rgba(97, 82, 62, 0.08);
+}
+
+.menu-page .menu-card:hover {
+  border-color: #E3DCCB;
+  box-shadow: 0 18px 34px rgba(97, 82, 62, 0.16);
+}
+
+/* Dish titles wrap to at most 2 lines */
+.menu-page .menu-card-title {
+  white-space: normal;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* Category pills below the section header (synced with the toolbar dropdown) */
+.menu-category-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 28px;
+}
+
+.menu-category-pill {
+  padding: 8px 18px;
+  border: 1px solid #EAE5DC;
+  border-radius: 999px;
+  background: #FAF8F5;
+  color: var(--primary-dark);
+  cursor: pointer;
+  font: inherit;
+  white-space: nowrap;
+  transition: var(--transition);
+}
+
+.menu-category-pill:hover {
+  border-color: var(--primary-gold);
+  color: var(--primary-dark);
+}
+
+.menu-category-pill:focus-visible {
+  outline: 3px solid rgba(212, 175, 55, 0.35);
+  outline-offset: 2px;
+}
+
+.menu-category-pill.active {
+  background: var(--primary-dark);
+  border-color: var(--primary-dark);
+  color: white;
+}
+
+.menu-category-pill.active:hover {
+  border-color: var(--primary-dark);
+}
+
+/* Inline quantity stepper that replaces "+ Add" once an item is in the cart */
+.card-quantity-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid #EAE5DC;
+  border-radius: 999px;
+  background: white;
+  flex-shrink: 0;
+}
+
+.card-qty-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid #EAE5DC;
+  border-radius: 50%;
+  background: #FAF8F5;
+  color: var(--primary-dark);
+  cursor: pointer;
+  transition: var(--transition);
+  flex-shrink: 0;
+}
+
+.card-qty-btn:hover:not(:disabled) {
+  background: var(--primary-gold);
+  border-color: var(--primary-gold);
+  color: white;
+}
+
+.card-qty-btn:focus-visible {
+  outline: 3px solid rgba(212, 175, 55, 0.35);
+  outline-offset: 2px;
+}
+
+.card-qty-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.card-qty-value {
+  min-width: 24px;
+  text-align: center;
+  color: var(--primary-dark);
+}
+
+/* Uniform, centered modal stat boxes (PRICE / PREP TIME / SPICE LEVEL) */
+.menu-page .modal-info-cards {
+  align-items: stretch;
+}
+
+.menu-page .info-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.menu-page .info-card-value {
+  text-align: center;
+}
+
+.menu-page .info-icon {
+  flex-shrink: 0;
+}
+
+/* Special instructions input above the modal cart bar */
+.menu-page .modal-special-instructions {
+  width: 100%;
+}
+
+.menu-page .modal-special-instructions input {
+  width: 100%;
+  padding: 12px 16px;
+  border: 1px solid #EAE5DC;
+  border-radius: 14px;
+  background: #FAF8F5;
+  color: var(--primary-dark);
+  font: inherit;
+  transition: var(--transition);
+}
+
+.menu-page .modal-special-instructions input::placeholder {
+  color: var(--text-light);
+}
+
+.menu-page .modal-special-instructions input:focus {
+  outline: none;
+  border-color: var(--primary-gold);
+  background: white;
+  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.15);
+}
