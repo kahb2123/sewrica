@@ -36,6 +36,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
   gap: 18px;
+  align-items: stretch;
 }
 
 .menu-item-card {
@@ -46,6 +47,7 @@
   box-shadow: 0 2px 8px rgba(36, 52, 71, 0.06);
   transition: all 0.3s ease;
   display: flex;
+  height: 100%;
 }
 
 .menu-item-card:hover {
@@ -56,6 +58,8 @@
 
 .menu-item-image {
   width: 128px;
+  flex-shrink: 0;
+  overflow: hidden;
   min-height: 220px;
   background: #eef2f3;
   display: flex;
@@ -65,9 +69,11 @@
 }
 
 .menu-item-image img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center;
 }
 
 .no-image-emoji {
@@ -78,6 +84,8 @@
   flex: 1;
   min-width: 0;
   padding: 18px 16px 16px;
+  display: flex;
+  flex-direction: column;
 }
 
 .menu-item-content h3 {
@@ -97,6 +105,10 @@
   font-size: 14px;
   margin: 0 0 15px;
   line-height: 1.5;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
 }
 
 .menu-tags {
@@ -133,6 +145,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  margin-top: auto;
   margin-bottom: 15px;
   flex-wrap: wrap;
   gap: 10px;
@@ -178,20 +191,37 @@
 .menu-item-actions {
   display: flex;
   gap: 8px;
+  flex-wrap: wrap;
+  align-items: stretch;
 }
 
 .menu-item-actions button {
-  flex: 1;
-  padding: 8px;
+  flex: 1 1 52px;
+  min-width: 0;
+  padding: 8px 6px;
   border: none;
   border-radius: 4px;
   cursor: pointer;
   transition: all 0.3s;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
 }
 
 .btn-edit {
+  flex: 1 1 52px;
   background: #2196F3;
   color: white;
+}
+
+.btn-toggle {
+  flex: 1.75 1 118px;
+}
+
+.btn-delete {
+  flex: 1 1 60px;
 }
 
 .btn-edit:hover {
@@ -398,14 +428,84 @@
 
 .menu-toolbar {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: stretch;
   gap: 16px;
   margin-bottom: 22px;
   padding: 16px;
   border: 1px solid #e2e8e5;
   border-radius: 10px;
   background: #f7faf8;
+}
+
+.menu-toolbar-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.menu-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border: 1px solid #cbd8d2;
+  border-radius: 999px;
+  background: white;
+  color: #243447;
+  cursor: pointer;
+  font: inherit;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+}
+
+.filter-pill:hover {
+  border-color: #16805b;
+  color: #16805b;
+}
+
+.filter-pill:focus-visible {
+  outline: 3px solid rgba(22, 128, 91, 0.25);
+  outline-offset: 2px;
+}
+
+.filter-pill.active {
+  background: #16805b;
+  border-color: #16805b;
+  color: white;
+}
+
+.filter-status-pills .filter-pill.active {
+  background: #243447;
+  border-color: #243447;
+}
+
+.filter-pill-count {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(22, 128, 91, 0.12);
+  color: inherit;
+  line-height: 1.4;
+}
+
+.filter-pill.active .filter-pill-count {
+  background: rgba(255, 255, 255, 0.22);
 }
 
 .menu-search {
@@ -539,6 +639,7 @@
   .menu-item-image {
     width: 100%;
     height: 150px;
+    min-height: 150px;
   }
   
   .tab-header {
@@ -551,6 +652,16 @@
   }
 
   .menu-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .menu-toolbar-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .menu-filters {
     align-items: stretch;
     flex-direction: column;
   }
@@ -581,6 +692,7 @@
   }
   
   .menu-item-actions button {
+    flex: none;
     width: 100%;
   }
 }

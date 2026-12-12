@@ -1,5 +1,5 @@
 // src/pages/admin/tabs/MenuTab.jsx
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext'; // Import useAuth
 import { useLanguage } from '../../../context/useLanguage';
@@ -26,6 +26,8 @@ const MenuTab = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeSearch, setActiveSearch] = useState('');
+  const [activeCategory, setActiveCategory] = useState('all');
+  const [activeStatus, setActiveStatus] = useState('all');
   const navigate = useNavigate();
   const [formData, setFormData] = useState({
     name: '',
@@ -293,19 +295,57 @@ const MenuTab = () => {
     return emojis[category] || '🍽️';
   };
 
+  // Filter pills are derived dynamically from the loaded menu items.
+  const categoryFilters = useMemo(() => {
+    const counts = new Map();
+    menuItems.forEach(item => {
+      if (item.category) {
+        counts.set(item.category, (counts.get(item.category) || 0) + 1);
+      }
+    });
+    return [...counts.entries()]
+      .map(([value, count]) => ({ value, count }))
+      .sort((a, b) => a.value.localeCompare(b.value));
+  }, [menuItems]);
+
+  const inStockCount = menuItems.filter(item => item.isAvailable !== false).length;
+  const unavailableCount = menuItems.length - inStockCount;
+
+  // Fall back to "all" if the selected category no longer exists (e.g. its last item was deleted).
+  const effectiveCategory = activeCategory === 'all'
+    || categoryFilters.some(filter => filter.value === activeCategory)
+    ? activeCategory
+    : 'all';
+
   const filteredMenuItems = menuItems.filter(item => {
     const searchableText = [item.name, item.nameAm, item.description, item.category]
       .filter(Boolean)
       .join(' ')
       .toLowerCase();
+    const matchesSearch = searchableText.includes(activeSearch.toLowerCase());
+    const matchesCategory = effectiveCategory === 'all' || item.category === effectiveCategory;
+    const matchesStatus = activeStatus === 'all'
+      || (activeStatus === 'in' ? item.isAvailable !== false : item.isAvailable === false);
 
-    return searchableText.includes(activeSearch.toLowerCase());
+    return matchesSearch && matchesCategory && matchesStatus;
   });
-  const menuPagination = usePagination(filteredMenuItems, 10, activeSearch);
+  const hasActiveFilters = Boolean(activeSearch) || effectiveCategory !== 'all' || activeStatus !== 'all';
+  const menuPagination = usePagination(
+    filteredMenuItems,
+    10,
+    `${activeSearch}|${effectiveCategory}|${activeStatus}`
+  );
 
   const handleSearch = (e) => {
     e.preventDefault();
     setActiveSearch(searchTerm.trim());
+  };
+
+  const clearMenuFilters = () => {
+    setSearchTerm('');
+    setActiveSearch('');
+    setActiveCategory('all');
+    setActiveStatus('all');
   };
 
   const handleModalOverlayClick = (e) => {
@@ -356,36 +396,92 @@ const MenuTab = () => {
       </div>
 
       <div className="menu-toolbar">
-        <form className="menu-search" onSubmit={handleSearch} role="search">
-          <label htmlFor="menu-search-input">{t('Search menu')}</label>
-          <div className="search-input-wrap">
-            <span className="search-icon" aria-hidden="true">⌕</span>
-            <input
-              id="menu-search-input"
-              type="search"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder={t('Search by name, description, or category')}
-            />
-            {searchTerm && (
+        <div className="menu-toolbar-row">
+          <form className="menu-search" onSubmit={handleSearch} role="search">
+            <label htmlFor="menu-search-input">{t('Search menu')}</label>
+            <div className="search-input-wrap">
+              <span className="search-icon" aria-hidden="true">⌕</span>
+              <input
+                id="menu-search-input"
+                type="search"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder={t('Search by name, description, or category')}
+              />
+              {searchTerm && (
+                <button
+                  type="button"
+                  className="clear-search"
+                  onClick={clearMenuFilters}
+                  aria-label={t('Clear search')}
+                >
+                  ×
+                </button>
+              )}
+            </div>
+            <button className="search-button" type="submit">{t('Search')}</button>
+          </form>
+          <span className="menu-count">
+            {hasActiveFilters ? `${filteredMenuItems.length} ${t(filteredMenuItems.length === 1 ? 'result' : 'results')}` : `${menuItems.length} ${t('items')}`}
+          </span>
+        </div>
+
+        {menuItems.length > 0 && (
+          <div className="menu-filters">
+            <div className="filter-pills" role="group" aria-label={t('Filter by category')}>
               <button
                 type="button"
-                className="clear-search"
-                onClick={() => {
-                  setSearchTerm('');
-                  setActiveSearch('');
-                }}
-                aria-label={t('Clear search')}
+                className={`filter-pill${effectiveCategory === 'all' ? ' active' : ''}`}
+                aria-pressed={effectiveCategory === 'all'}
+                onClick={() => setActiveCategory('all')}
               >
-                ×
+                {t('All')}
+                <span className="filter-pill-count">{menuItems.length}</span>
               </button>
-            )}
+              {categoryFilters.map(({ value, count }) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={`filter-pill${effectiveCategory === value ? ' active' : ''}`}
+                  aria-pressed={effectiveCategory === value}
+                  onClick={() => setActiveCategory(value)}
+                >
+                  {translateCategory(value)}
+                  <span className="filter-pill-count">{count}</span>
+                </button>
+              ))}
+            </div>
+            <div className="filter-pills filter-status-pills" role="group" aria-label={t('Filter by availability')}>
+              <button
+                type="button"
+                className={`filter-pill${activeStatus === 'all' ? ' active' : ''}`}
+                aria-pressed={activeStatus === 'all'}
+                onClick={() => setActiveStatus('all')}
+              >
+                {t('All Status')}
+                <span className="filter-pill-count">{menuItems.length}</span>
+              </button>
+              <button
+                type="button"
+                className={`filter-pill${activeStatus === 'in' ? ' active' : ''}`}
+                aria-pressed={activeStatus === 'in'}
+                onClick={() => setActiveStatus('in')}
+              >
+                {t('In Stock')}
+                <span className="filter-pill-count">{inStockCount}</span>
+              </button>
+              <button
+                type="button"
+                className={`filter-pill${activeStatus === 'out' ? ' active' : ''}`}
+                aria-pressed={activeStatus === 'out'}
+                onClick={() => setActiveStatus('out')}
+              >
+                {t('Unavailable')}
+                <span className="filter-pill-count">{unavailableCount}</span>
+              </button>
+            </div>
           </div>
-          <button className="search-button" type="submit">{t('Search')}</button>
-        </form>
-        <span className="menu-count">
-          {activeSearch ? `${filteredMenuItems.length} ${t(filteredMenuItems.length === 1 ? 'result' : 'results')}` : `${menuItems.length} ${t('items')}`}
-        </span>
+        )}
       </div>
 
       {showForm && (
@@ -569,10 +665,7 @@ const MenuTab = () => {
           <div className="empty-icon">⌕</div>
           <h3>{t('No matching menu items')}</h3>
           <p>{t('Try a different name, description, or category.')}</p>
-          <button className="btn-secondary" onClick={() => {
-            setSearchTerm('');
-            setActiveSearch('');
-          }}>
+          <button className="btn-secondary" onClick={clearMenuFilters}>
             {t('Clear Search')}
           </button>
         </div>
