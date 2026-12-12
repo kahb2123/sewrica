@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'react-toastify';
 import { useAuth } from '../../../context/AuthContext';
 import { ingredientService } from '../../../services/api';
@@ -97,6 +97,9 @@ const StockTab = ({ readOnly = false, initialDemoMode = false, lockDemoMode = fa
   const [reportLoading, setReportLoading] = useState(false);
   const [editingMovement, setEditingMovement] = useState(null);
   const [savingMovement, setSavingMovement] = useState(false);
+  const [inventorySearch, setInventorySearch] = useState('');
+  const [inventoryFilter, setInventoryFilter] = useState('all');
+  const stockFormsRef = useRef(null);
 
   const creatingNew = purchase.ingredientId === NEW_INGREDIENT;
 
@@ -172,6 +175,23 @@ const StockTab = ({ readOnly = false, initialDemoMode = false, lockDemoMode = fa
 
   const purchaseIngredient = creatingNew ? null : ingredientById[purchase.ingredientId] || null;
   const withdrawalIngredient = withdrawal.ingredientId ? ingredientById[withdrawal.ingredientId] : null;
+  const purchaseQuantity = Number(purchase.quantity);
+  const withdrawalQuantity = Number(withdrawal.quantity);
+  const stockInBalance = purchaseIngredient
+    && Number.isFinite(purchaseQuantity)
+    && purchaseQuantity > 0
+    ? Number(purchaseIngredient.quantity || 0) + purchaseQuantity
+    : null;
+  const newIngredientBalance = creatingNew
+    && Number.isFinite(Number(newIngredient.quantity))
+    && Number(newIngredient.quantity) > 0
+    ? Number(newIngredient.quantity)
+    : null;
+  const stockOutBalance = withdrawalIngredient
+    && Number.isFinite(withdrawalQuantity)
+    && withdrawalQuantity > 0
+    ? Number(withdrawalIngredient.quantity || 0) - withdrawalQuantity
+    : null;
 
   const stats = useMemo(() => {
     const startOfDay = new Date();
@@ -210,7 +230,22 @@ const StockTab = ({ readOnly = false, initialDemoMode = false, lockDemoMode = fa
       stockOutValue: sumValue(stockOut)
     };
   }, [movementReport]);
-  const ingredientPagination = usePagination(ingredients);
+  const filteredIngredients = useMemo(() => ingredients.filter((item) => {
+    const matchesSearch = String(item.name || '').toLowerCase().includes(inventorySearch.trim().toLowerCase());
+    const quantity = Number(item.quantity);
+    const reorderLevel = Number(item.reorderLevel);
+    const matchesFilter = inventoryFilter === 'low'
+      ? quantity > 0 && quantity <= reorderLevel
+      : inventoryFilter === 'out'
+        ? quantity <= 0
+        : true;
+    return matchesSearch && matchesFilter;
+  }), [ingredients, inventoryFilter, inventorySearch]);
+  const ingredientPagination = usePagination(
+    filteredIngredients,
+    10,
+    `${inventorySearch}|${inventoryFilter}`
+  );
   const withdrawalPagination = usePagination(withdrawals);
   const stockInPagination = usePagination(
     movementRows.stockIn,
@@ -701,6 +736,13 @@ const StockTab = ({ readOnly = false, initialDemoMode = false, lockDemoMode = fa
     }
   };
 
+  const addStockForIngredient = (item) => {
+    setActiveSubTab('manage');
+    setActiveView('manage');
+    setPurchase({ ...emptyPurchase, ingredientId: item._id });
+    stockFormsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   const stockHeader = (
     <div className="stock-header">
       <div>
@@ -1140,7 +1182,7 @@ const StockTab = ({ readOnly = false, initialDemoMode = false, lockDemoMode = fa
         <div><span>Withdrawn today</span><strong>{stats.todayOut}</strong></div>
       </div>
 
-      {!readOnly && <div className="stock-forms">
+      {!readOnly && <div className="stock-forms" ref={stockFormsRef}>
         <div className="stock-form-card">
           <h2>Stock in</h2>
           <p>Pick an existing ingredient to add stock, or add a new ingredient with its opening stock.</p>
@@ -1153,7 +1195,9 @@ const StockTab = ({ readOnly = false, initialDemoMode = false, lockDemoMode = fa
             >
               <option value="">Select ingredient</option>
               {ingredients.map((item) => (
-                <option key={item._id} value={item._id}>{item.name} ({item.unit})</option>
+                <option key={item._id} value={item._id}>
+                  {item.name} ({item.quantity} {item.unit} available)
+                </option>
               ))}
               <option value={NEW_INGREDIENT}>+ Add new ingredient</option>
             </select>
@@ -1177,7 +1221,9 @@ const StockTab = ({ readOnly = false, initialDemoMode = false, lockDemoMode = fa
                   {UNITS.map((unit) => <option key={unit} value={unit}>{unit}</option>)}
                 </select>
 
-                <label htmlFor="new-ingredient-quantity">Opening quantity</label>
+                <label htmlFor="new-ingredient-quantity">
+                  Opening quantity <small className="stock-unit-inline">({newIngredient.unit})</small>
+                </label>
                 <input
                   id="new-ingredient-quantity"
                   type="number"
@@ -1208,9 +1254,15 @@ const StockTab = ({ readOnly = false, initialDemoMode = false, lockDemoMode = fa
                 />
 
                 <div className="stock-available">
-                  <span>Supply name</span>
+                  <span>Recorded by</span>
                   <strong>{user?.name || '--'}</strong>
                 </div>
+
+                {newIngredientBalance !== null && (
+                  <div className="stock-balance-preview" role="status">
+                    New balance preview: {newIngredientBalance} {newIngredient.unit}
+                  </div>
+                )}
 
                 <button type="submit" disabled={submitting}>Add ingredient to stock</button>
               </>
@@ -1223,7 +1275,11 @@ const StockTab = ({ readOnly = false, initialDemoMode = false, lockDemoMode = fa
                   </div>
                 )}
 
-                <label htmlFor="stock-in-quantity">Amount received</label>
+                <label htmlFor="stock-in-quantity">
+                  Amount received {purchaseIngredient && (
+                    <small className="stock-unit-inline">({purchaseIngredient.unit})</small>
+                  )}
+                </label>
                 <input
                   id="stock-in-quantity"
                   type="number"
@@ -1232,6 +1288,12 @@ const StockTab = ({ readOnly = false, initialDemoMode = false, lockDemoMode = fa
                   value={purchase.quantity}
                   onChange={(e) => setPurchase({ ...purchase, quantity: e.target.value })}
                 />
+
+                {stockInBalance !== null && (
+                  <div className="stock-balance-preview" role="status">
+                    New balance preview: {stockInBalance} {purchaseIngredient.unit}
+                  </div>
+                )}
 
                 <label htmlFor="stock-in-cost">Unit cost (ETB)</label>
                 <input
@@ -1244,7 +1306,7 @@ const StockTab = ({ readOnly = false, initialDemoMode = false, lockDemoMode = fa
                 />
 
                 <div className="stock-available">
-                  <span>Supply name</span>
+                  <span>Recorded by</span>
                   <strong>{user?.name || '--'}</strong>
                 </div>
 
@@ -1267,7 +1329,7 @@ const StockTab = ({ readOnly = false, initialDemoMode = false, lockDemoMode = fa
               <option value="">Select ingredient</option>
               {ingredients.map((item) => (
                 <option key={item._id} value={item._id}>
-                  {item.name} ({item.unit}) — {item.quantity} available
+                  {item.name} ({item.quantity} {item.unit} available)
                 </option>
               ))}
             </select>
@@ -1279,7 +1341,11 @@ const StockTab = ({ readOnly = false, initialDemoMode = false, lockDemoMode = fa
               </div>
             )}
 
-            <label htmlFor="stock-out-quantity">Amount to take out</label>
+            <label htmlFor="stock-out-quantity">
+              Amount to take out {withdrawalIngredient && (
+                <small className="stock-unit-inline">({withdrawalIngredient.unit})</small>
+              )}
+            </label>
             <input
               id="stock-out-quantity"
               type="number"
@@ -1289,6 +1355,12 @@ const StockTab = ({ readOnly = false, initialDemoMode = false, lockDemoMode = fa
               value={withdrawal.quantity}
               onChange={(e) => setWithdrawal({ ...withdrawal, quantity: e.target.value })}
             />
+
+            {stockOutBalance !== null && (
+              <div className="stock-balance-preview" role="status">
+                New balance preview: {stockOutBalance} {withdrawalIngredient.unit}
+              </div>
+            )}
 
             <label htmlFor="stock-out-reason">Reason</label>
             <select
@@ -1309,27 +1381,66 @@ const StockTab = ({ readOnly = false, initialDemoMode = false, lockDemoMode = fa
             />
 
             <div className="stock-available">
-              <span>Supply name</span>
+              <span>Recorded by</span>
               <strong>{user?.name || '--'}</strong>
             </div>
 
-            <button type="submit" disabled={submitting}>Take out of stock</button>
+            <button
+              type="submit"
+              disabled={submitting || Boolean(
+                withdrawalIngredient
+                && withdrawalQuantity > Number(withdrawalIngredient.quantity)
+              )}
+            >
+              Take out of stock
+            </button>
           </form>
         </div>
       </div>}
 
-      <div className="stock-section-title">
-        <h2>Available stock</h2>
-        <p>{readOnly
-          ? 'What is currently in the store room.'
-          : 'Edit the ingredient name, unit, available quantity, unit price, and reorder level here.'}</p>
+      <div className="stock-section-title stock-available-heading">
+        <div>
+          <h2>Available stock</h2>
+          <p>{readOnly
+            ? 'What is currently in the store room.'
+            : 'Edit the ingredient name, unit, available quantity, unit price, and reorder level here.'}</p>
+        </div>
+        <div className="stock-inventory-tools">
+          <label className="stock-inventory-search">
+            <span className="sr-only">Search ingredient</span>
+            <input
+              type="search"
+              value={inventorySearch}
+              onChange={(event) => setInventorySearch(event.target.value)}
+              placeholder="Search ingredient"
+              aria-label="Search ingredient"
+            />
+          </label>
+          <div className="stock-inventory-filters" role="group" aria-label="Filter available stock">
+            {[
+              ['all', 'All'],
+              ['low', 'Low Stock'],
+              ['out', 'Out of Stock']
+            ].map(([filter, label]) => (
+              <button
+                type="button"
+                key={filter}
+                className={inventoryFilter === filter ? 'active' : ''}
+                aria-pressed={inventoryFilter === filter}
+                onClick={() => setInventoryFilter(filter)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
       <div className="stock-table-wrap">
         <table className="stock-table">
           <thead>
             <tr>
               <th>Ingredient</th>
-              <th>Supply name</th>
+              <th>Recorded by</th>
               <th>Available</th>
               <th>Recorded at (Addis Ababa)</th>
               <th>Reorder level</th>
@@ -1340,7 +1451,10 @@ const StockTab = ({ readOnly = false, initialDemoMode = false, lockDemoMode = fa
           </thead>
           <tbody>
             {ingredientPagination.pageItems.map((item) => {
-              const low = Number(item.quantity) <= Number(item.reorderLevel);
+              const quantity = Number(item.quantity);
+              const reorderLevel = Number(item.reorderLevel);
+              const low = quantity <= reorderLevel;
+              const stockStatus = quantity <= 0 ? 'out' : low ? 'low' : 'healthy';
               return (
                 <tr key={item._id} className={low ? 'low-stock' : ''}>
                   <td>
@@ -1376,7 +1490,11 @@ const StockTab = ({ readOnly = false, initialDemoMode = false, lockDemoMode = fa
                         {UNITS.map((unit) => <option key={unit} value={unit}>{unit}</option>)}
                       </select>
                     </div>
-                  ) : <span className="stock-quantity">{item.quantity} {item.unit}</span>}</td>
+                  ) : (
+                    <span className={`stock-quantity stock-status ${stockStatus}`}>
+                      {item.quantity} {item.unit}
+                    </span>
+                  )}</td>
                   <td>
                     <small className="stock-recorded-time">
                       {formatDateTime(item.updatedAt || item.createdAt)}
@@ -1437,6 +1555,14 @@ const StockTab = ({ readOnly = false, initialDemoMode = false, lockDemoMode = fa
                         </button>
                       )}
                       <button
+                        className="stock-add-stock"
+                        type="button"
+                        disabled={Boolean(editingStockId) || savingId === item._id}
+                        onClick={() => addStockForIngredient(item)}
+                      >
+                        + Stock
+                      </button>
+                      <button
                         className="stock-delete"
                         type="button"
                         disabled={savingId === item._id || editingStockId === item._id}
@@ -1464,6 +1590,9 @@ const StockTab = ({ readOnly = false, initialDemoMode = false, lockDemoMode = fa
           <div className="stock-empty">{readOnly
             ? 'No ingredients found.'
             : 'No ingredients yet. Use the Stock in form above to add your first one.'}</div>
+        )}
+        {ingredients.length > 0 && filteredIngredients.length === 0 && (
+          <div className="stock-empty">No ingredients match this search or filter.</div>
         )}
       </div>
       <Pagination

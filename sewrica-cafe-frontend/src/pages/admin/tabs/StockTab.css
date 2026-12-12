@@ -525,6 +525,103 @@
 
 .stock-status.healthy { background: #e2f3eb; color: #176c49; }
 .stock-status.low { background: #fff0cf; color: #91600e; }
+.stock-status.out { background: #fde8e6; color: #a83d32; }
+
+.stock-available-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+}
+
+.stock-inventory-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+}
+
+.stock-inventory-search input {
+  min-height: 36px;
+  width: 210px;
+  padding: 7px 10px;
+  border: 1px solid var(--border-light, #e6ddd0);
+  border-radius: 7px;
+  background: var(--color-white, #fff);
+  color: var(--color-text, #3d3229);
+  font: inherit;
+}
+
+.stock-inventory-search input:focus {
+  outline: none;
+  border-color: var(--sewrica-gold, #8b5a2b);
+  box-shadow: 0 0 0 3px rgba(139, 90, 43, 0.14);
+}
+
+.stock-inventory-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.stock-inventory-filters button {
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-light, #e6ddd0);
+  border-radius: 999px;
+  background: var(--color-white, #fff);
+  color: var(--color-text-muted, #8a7b6b);
+  cursor: pointer;
+  font: inherit;
+}
+
+.stock-inventory-filters button.active {
+  border-color: var(--sewrica-gold, #8b5a2b);
+  background: #fff7e8;
+  color: var(--sewrica-dark, #2f2a24);
+}
+
+.stock-inventory-filters button:focus-visible,
+.stock-add-stock:focus-visible {
+  outline: 3px solid rgba(139, 90, 43, 0.25);
+  outline-offset: 2px;
+}
+
+.stock-unit-inline {
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.stock-balance-preview {
+  padding: 9px 11px;
+  border: 1px solid #cfe3d8;
+  border-radius: 8px;
+  background: #eef6f1;
+  color: #1f4d38;
+}
+
+.stock-add-stock {
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid #b9d8c8;
+  border-radius: 6px;
+  background: #eef6f1;
+  color: #1f4d38;
+  cursor: pointer;
+  font: inherit;
+  white-space: nowrap;
+}
+
+.stock-add-stock:hover:not(:disabled) {
+  border-color: #2e7d5b;
+  background: #e2f3eb;
+}
+
+.stock-add-stock:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
 
 /* Responsive */
 @media (max-width: 768px) {
@@ -537,6 +634,28 @@
   .stock-stats { grid-template-columns: repeat(2, 1fr); }
 
   .stock-forms { grid-template-columns: 1fr; }
+
+  .stock-available-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .stock-inventory-tools {
+    justify-content: flex-start;
+  }
+
+  .stock-inventory-search,
+  .stock-inventory-search input {
+    width: 100%;
+  }
+
+  .stock-inventory-filters {
+    width: 100%;
+  }
+
+  .stock-inventory-filters button {
+    flex: 1;
+  }
 }
 
 .stock-header-actions {
