@@ -15,7 +15,9 @@ Manual steps (Render):
 1. Create a Render Web Service, connect your GitHub repo.
 2. Create a MySQL database and set `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`,
    `MYSQL_PASSWORD`, and `MYSQL_DATABASE` together with `JWT_SECRET` and
-   `NODE_ENV=production` in the Render dashboard.
+   `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, and
+   `NODE_ENV=production` in the Render dashboard. Store Cloudinary values as
+   deployment secrets; never commit them to the repository.
 3. Deploy.
 
 Creating the first Railway admin:
@@ -31,7 +33,9 @@ Creating the first Railway admin:
 4. The endpoint only creates or promotes an account if no admin exists. After
    a successful response, remove `ADMIN_BOOTSTRAP_TOKEN` from Railway and redeploy.
 
-Legacy `/api/setup` routes are disabled in production. Public registration at
+Legacy `/api/setup` routes are not mounted. The only setup endpoint is the
+token-gated, one-time `POST /api/setup/bootstrap-admin` route, which refuses to
+create or promote an account once an admin exists. Public registration at
 `/api/auth/register` creates customer accounts only; it cannot grant admin access.
 
 The backend stores its existing document-shaped records in MySQL's JSON column

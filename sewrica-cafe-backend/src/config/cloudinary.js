@@ -1,24 +1,34 @@
-﻿const cloudinary = require('cloudinary').v2;
+const cloudinary = require('cloudinary').v2;
 const { CloudinaryStorage } = require('multer-storage-cloudinary');
 
-// Configure Cloudinary with your credentials
-cloudinary.config({
-  cloud_name: 'ddcgxk48k',
-  api_key: '211161898447229',
-  api_secret: '53vtHW61jBZMC4W_TVTS3NvK3sk'
-});
+const cloudinaryConfig = {
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+  api_key: process.env.CLOUDINARY_API_KEY,
+  api_secret: process.env.CLOUDINARY_API_SECRET
+};
+const missingCloudinaryConfig = [
+  ['CLOUDINARY_CLOUD_NAME', cloudinaryConfig.cloud_name],
+  ['CLOUDINARY_API_KEY', cloudinaryConfig.api_key],
+  ['CLOUDINARY_API_SECRET', cloudinaryConfig.api_secret]
+]
+  .filter(([, value]) => typeof value !== 'string' || value.trim() === '')
+  .map(([name]) => name);
 
-// Verify connection
+if (missingCloudinaryConfig.length) {
+  throw new Error(`Missing required Cloudinary configuration: ${missingCloudinaryConfig.join(', ')}`);
+}
+
+cloudinary.config(cloudinaryConfig);
+
 cloudinary.api.ping()
-  .then(() => console.log('Γ£à Cloudinary connected successfully'))
-  .catch(err => console.error('Γ¥î Cloudinary connection error:', err));
+  .then(() => console.log('Cloudinary connected successfully'))
+  .catch((error) => console.error('Cloudinary connection error:', error));
 
 const storage = new CloudinaryStorage({
-  cloudinary: cloudinary,
+  cloudinary,
   params: async (req, file) => {
-    // Generate a unique filename
     const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-    
+
     return {
       folder: 'sewrica-cafe/menu-items',
       allowed_formats: ['jpg', 'jpeg', 'png', 'gif', 'webp'],

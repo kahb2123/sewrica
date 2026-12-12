@@ -199,7 +199,6 @@ const orderRoutes = require('./src/routes/orderRoutes');
 const paymentRoutes = require('./src/routes/paymentRoutes');
 const staffRoutes = require('./src/routes/staffRoutes');
 const adminBootstrapRoutes = require('./src/routes/adminBootstrapRoutes');
-const setupRoutes = require('./src/routes/setup');
 const lotteryRoutes = require('./src/routes/lotteryRoutes');
 const giveawayRoutes = require('./src/routes/giveawayRoutes');
 const ingredientRoutes = require('./src/routes/ingredientRoutes');
@@ -225,7 +224,6 @@ app.use('/api/orders', orderRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/staff', staffRoutes);
 app.use('/api/setup', adminBootstrapRoutes);
-app.use('/api/setup', setupRoutes);
 app.use('/api/lottery', lotteryRoutes);
 app.use('/api/giveaway', giveawayRoutes);
 app.use('/api/ingredients', ingredientRoutes);
@@ -386,8 +384,7 @@ const startServer = () => server.listen(PORT, () => {
   console.log('   GET  /api/health          - Health check');
   console.log('   GET  /api/socket-health   - Socket.io status');
   console.log('   GET  /api/debug-routes    - Debug routes');
-  console.log('   GET  /api/setup/create-admin - Create admin user');
-  console.log('   GET  /api/setup/create-staff - Create staff users');
+  console.log('   POST /api/setup/bootstrap-admin - One-time first-admin setup');
 });
 
 database.initialize()
