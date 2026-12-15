@@ -765,18 +765,6 @@ const tableStatements = [
 
 const initialize = async () => {
   await pool.query('SET FOREIGN_KEY_CHECKS = 0');
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS app_documents (
-      collection_name VARCHAR(64) NOT NULL,
-      document_id VARCHAR(64) NOT NULL,
-      document_json JSON NOT NULL,
-      created_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-      updated_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
-        ON UPDATE CURRENT_TIMESTAMP(3),
-      PRIMARY KEY (collection_name, document_id),
-      INDEX idx_app_documents_collection (collection_name)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
-  `);
   for (const statement of tableStatements) {
     await pool.query(statement);
   }

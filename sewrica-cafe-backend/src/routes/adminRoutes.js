@@ -8,7 +8,7 @@ const PDFDocument = require('pdfkit');
 const { protect, adminOnly } = require('../middleware/authMiddleware');
 const { requirePagePermission } = require('../middleware/roleMiddleware');
 const bcrypt = require('bcryptjs');
-const { isValidObjectId } = require('../models/documentModel');
+const { isValidObjectId } = require('../utils/ids');
 const { getUnifiedReport, buildCsv, buildPdf } = require('../services/reportService');
 const {
   referenceIdExpression,

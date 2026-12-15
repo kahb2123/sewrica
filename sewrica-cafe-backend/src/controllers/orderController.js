@@ -9,7 +9,7 @@ const Recipe = require('../models/Recipe');
 const Ingredient = require('../models/Ingredient');
 const StockAdjustment = require('../models/StockAdjustment');
 const FinancialTransaction = require('../models/FinancialTransaction');
-const { isValidObjectId } = require('../models/documentModel');
+const { isValidObjectId } = require('../utils/ids');
 const LotteryService = require('../services/lotteryService');
 const {
   createGuestAccessToken,

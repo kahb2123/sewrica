@@ -1,3 +1,6 @@
-const isValidObjectId = (value) => /^[a-f\d]{24}$/i.test(String(value || ''));
+const crypto = require('crypto');
 
-module.exports = { isValidObjectId };
+const isValidObjectId = (value) => /^[a-f\d]{24}$/i.test(String(value || ''));
+const objectId = () => crypto.randomBytes(12).toString('hex');
+
+module.exports = { isValidObjectId, objectId };

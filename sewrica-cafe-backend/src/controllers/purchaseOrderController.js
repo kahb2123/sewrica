@@ -2,7 +2,7 @@
 const Ingredient = require('../models/Ingredient');
 const Supplier = require('../models/Supplier');
 const FinancialTransaction = require('../models/FinancialTransaction');
-const startDocumentTransaction = require('../utils/documentTransaction');
+const startMysqlTransaction = require('../utils/mysqlTransaction');
 
 // @desc    Get all purchase orders
 // @route   GET /api/purchase-orders
@@ -173,7 +173,7 @@ const updatePurchaseOrder = async (req, res) => {
 // @route   PATCH /api/purchase-orders/:id/receive
 // @access  Private (admin, supply_chain)
 const receivePurchaseOrder = async (req, res) => {
-  const transaction = await startDocumentTransaction(PurchaseOrder);
+  const transaction = await startMysqlTransaction();
   const { session } = transaction;
   try {
     const { receivedItems, receivedByName } = req.body;

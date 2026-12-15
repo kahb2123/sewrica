@@ -1,7 +1,274 @@
 const crypto = require('crypto');
-const database = require('../database');
+const database = require('../config/database');
 
 const modelRegistry = new Map();
+const TABLES = {
+  User: 'users',
+  MenuItem: 'menu_items',
+  MenuCategory: 'menu_categories',
+  Order: 'orders',
+  Counter: 'counters',
+  Expense: 'expenses',
+  Giveaway: 'giveaways',
+  Ingredient: 'ingredients',
+  IngredientCategory: 'ingredient_categories',
+  IngredientWithdrawal: 'ingredient_withdrawals',
+  DeliveryMaterial: 'delivery_materials',
+  MaterialRequest: 'material_requests',
+  FinancialTransaction: 'financial_transactions',
+  PurchaseOrder: 'purchase_orders',
+  Recipe: 'recipes',
+  RecipeVersion: 'recipe_versions',
+  StockAdjustment: 'stock_adjustments',
+  Supplier: 'suppliers',
+  SupplierPayment: 'supplier_payments',
+  TaxPeriod: 'tax_periods',
+  TaxRate: 'tax_rates',
+  TaxSettings: 'tax_settings',
+  TaxTransaction: 'tax_transactions',
+  UnitConversion: 'unit_conversions',
+  UnitOfMeasure: 'units_of_measure',
+  WasteRecord: 'waste_records'
+};
+const COLUMN_FIELDS = {
+  User: { id: '_id', profile_image_url: 'profileImageUrl', is_active: 'isActive' },
+  MenuItem: {
+    id: '_id', category_id: 'category', name_am: 'nameAm',
+    full_description: 'fullDescription', spice_level: 'spiceLevel',
+    prep_time: 'prepTime', greek_text: 'greekText',
+    is_vegetarian: 'isVegetarian', is_spicy: 'isSpicy',
+    is_popular: 'isPopular', is_signature: 'isSignature',
+    is_available: 'isAvailable', stock_quantity: 'stockQuantity',
+    reorder_level: 'reorderLevel'
+  },
+  MenuCategory: { id: '_id' },
+  Order: {
+    id: '_id', customer_id: 'customer', created_by: 'createdBy',
+    processed_by: 'processedBy', assigned_chef: 'assignedChef',
+    assigned_delivery: 'assignedDelivery', assigned_waiter: 'assignedWaiter',
+    customer_name: 'customerName', customer_phone: 'customerPhone',
+    customer_email: 'customerEmail', table_number: 'tableNumber',
+    order_name: 'orderName', total_amount: 'totalAmount',
+    amount_received: 'amountReceived', change_amount: 'change',
+    payment_method: 'paymentMethod', payment_status: 'paymentStatus',
+    delivery_method: 'deliveryMethod', delivery_time: 'deliveryTime',
+    special_requests: 'specialRequests', order_source: 'orderSource',
+    stripe_payment_intent_id: 'stripePaymentIntentId', paid_at: 'paidAt',
+    processed_at: 'processedAt', cooking_started_at: 'cookingStartedAt',
+    cooking_completed_at: 'cookingCompletedAt', delivery_started_at: 'deliveryStartedAt',
+    delivery_completed_at: 'deliveryCompletedAt', waiter_completed_at: 'waiterCompletedAt',
+    cooking_time: 'cookingTime', chef_accepted: 'chefAccepted',
+    chef_accepted_at: 'chefAcceptedAt', chef_rejected: 'chefRejected',
+    chef_rejected_at: 'chefRejectedAt', chef_rejection_reason: 'chefRejectionReason',
+    chef_notes: 'chefNotes', delivery_accepted: 'deliveryAccepted',
+    delivery_accepted_at: 'deliveryAcceptedAt', delivery_rejected: 'deliveryRejected',
+    delivery_rejected_at: 'deliveryRejectedAt', delivery_rejection_reason: 'deliveryRejectionReason',
+    delivery_notes: 'deliveryNotes', processed_by_name: 'processedByName',
+    lottery_eligible: 'lotteryEligible', lottery_won: 'lotteryWon',
+    lottery_prize_claimed: 'lotteryPrizeClaimed',
+    lottery_prize_claimed_at: 'lotteryPrizeClaimedAt',
+    lottery_ticket_number: 'lotteryTicketNumber', lottery_prize: 'lotteryPrize',
+    stock_deducted: 'stockDeducted', cogs_amount: 'cogsAmount',
+    guest_access_token_hash: 'guestAccessTokenHash'
+  },
+  Ingredient: {
+    id: '_id', category_id: 'categoryId', category_name: 'category',
+    unit_id: 'unitId', unit_label: 'unit', supplier_id: 'supplierId',
+    supplier_name: 'supplier', is_archived: 'isArchived',
+    archived_by: 'archivedBy', archived_by_name: 'archivedByName',
+    archived_at: 'archivedAt', archive_reason: 'archiveReason',
+    unit_price: 'unitPrice', avg_cost: 'avgCost', reorder_level: 'reorderLevel'
+  },
+  Recipe: {
+    id: '_id', menu_item_id: 'menuItem', menu_item_name: 'menuItemName',
+    menu_item_selling_price: 'menuItemSellingPrice', unit_abbreviation: 'unitAbbreviation',
+    prep_time: 'prepTime', preparation_yield: 'preparationYield',
+    portion_size: 'portionSize', is_active: 'isActive',
+    current_version: 'currentVersion', created_by: 'createdBy',
+    created_by_name: 'createdByName', updated_by: 'updatedBy'
+  },
+  RecipeVersion: {
+    id: '_id', recipe_id: 'recipe', version_number: 'versionNumber',
+    effective_date: 'effectiveDate', menu_item_name: 'menuItemName',
+    menu_item_selling_price: 'menuItemSellingPrice', unit_abbreviation: 'unitAbbreviation',
+    unit_cost: 'unitCost', total_cost: 'totalCost', prep_time: 'prepTime',
+    preparation_yield: 'preparationYield', portion_size: 'portionSize',
+    total_recipe_cost: 'totalRecipeCost', gross_profit: 'grossProfit',
+    food_cost_percent: 'foodCostPercent',
+    gross_profit_margin_percent: 'grossProfitMarginPercent',
+    change_reason: 'changeReason', changed_by: 'changedBy',
+    changed_by_name: 'changedByName'
+  },
+  PurchaseOrder: {
+    id: '_id', purchase_order_number: 'purchaseOrderNumber',
+    supplier_id: 'supplier', supplier_name: 'supplierName',
+    unit_abbreviation: 'unitAbbreviation', received_quantity: 'receivedQuantity',
+    total_cost: 'totalCost', is_received: 'isReceived',
+    tax_amount: 'taxAmount', total_amount: 'totalAmount',
+    payment_status: 'paymentStatus', amount_paid: 'amountPaid',
+    invoice_number: 'invoiceNumber', order_date: 'orderDate',
+    expected_delivery_date: 'expectedDeliveryDate', received_date: 'receivedDate',
+    created_by: 'createdBy', created_by_name: 'createdByName', received_by: 'receivedBy'
+  },
+  StockAdjustment: {
+    id: '_id', ingredient_id: 'ingredient', ingredient_name: 'ingredientName',
+    unit_abbreviation: 'unitAbbreviation', adjustment_type: 'adjustmentType',
+    unit_cost: 'unitCost', total_value: 'totalValue', reason_label: 'reasonLabel',
+    previous_quantity: 'previousQuantity', new_quantity: 'newQuantity',
+    performed_by: 'performedBy', performed_by_name: 'performedByName',
+    order_id: 'order', order_number: 'orderNumber'
+  },
+  WasteRecord: {
+    id: '_id', ingredient_id: 'ingredient', ingredient_name: 'ingredientName',
+    unit_abbreviation: 'unitAbbreviation', unit_cost: 'unitCost',
+    total_loss_value: 'totalLossValue', reason_label: 'reasonLabel',
+    responsible_employee: 'responsibleEmployee',
+    responsible_employee_name: 'responsibleEmployeeName',
+    order_id: 'order', order_number: 'orderNumber'
+  },
+  SupplierPayment: {
+    id: '_id', supplier_id: 'supplier', supplier_name: 'supplierName',
+    purchase_order_id: 'purchaseOrder', purchase_order_number: 'purchaseOrderNumber',
+    payment_method: 'paymentMethod', payment_date: 'paymentDate',
+    reference_number: 'referenceNumber', recorded_by: 'recordedBy',
+    recorded_by_name: 'recordedByName'
+  },
+  TaxTransaction: {
+    id: '_id', tax_period_id: 'taxPeriod', transaction_type: 'transactionType',
+    reference_type: 'referenceType', reference_id: 'referenceId',
+    reference_number: 'referenceNumber', customer_tin: 'customerTin',
+    taxable_amount: 'taxableAmount', vat_rate: 'vatRate', vat_amount: 'vatAmount',
+    is_exempt: 'isExempt', is_zero_rated: 'isZeroRated',
+    is_input_tax_eligible: 'isInputTaxEligible',
+    transaction_date: 'transactionDate', invoice_number: 'invoiceNumber',
+    fiscal_receipt_reference: 'fiscalReceiptReference',
+    created_by: 'createdBy', recorded_by: 'recordedBy'
+  },
+  MaterialRequest: {
+    id: '_id', requested_by: 'requestedBy', requested_by_name: 'requestedByName',
+    material_id: 'material', material_name: 'materialName',
+    material_category: 'materialCategory', custom_category: 'customCategory',
+    unit_price: 'unitPrice', order_id: 'orderId', order_number: 'orderNumber',
+    fulfilled_by: 'fulfilledBy', fulfilled_by_name: 'fulfilledByName',
+    fulfilled_at: 'fulfilledAt', returned_by: 'returnedBy',
+    returned_by_name: 'returnedByName', returned_at: 'returnedAt'
+  },
+  IngredientWithdrawal: {
+    id: '_id', ingredient_id: 'ingredient', ingredient_name: 'ingredientName',
+    unit_price: 'unitPrice', total_value: 'totalValue',
+    remaining_after: 'remainingAfter', performed_by: 'performedBy',
+    performed_by_name: 'performedByName'
+  },
+  FinancialTransaction: {
+    id: '_id', transaction_number: 'transactionNumber',
+    payment_method: 'paymentMethod', reference_type: 'referenceType',
+    reference_id: 'referenceId', reference_number: 'referenceNumber',
+    recorded_by: 'recordedBy', recorded_by_name: 'recordedByName',
+    created_by: 'createdBy', reversal_of: 'reversalOf',
+    is_reversed: 'isReversed', reversal_reason: 'reversalReason'
+  },
+  TaxPeriod: {
+    id: '_id', period_key: 'periodKey', period_type: 'periodType',
+    start_date: 'startDate', end_date: 'endDate', vat_output: 'vatOutput',
+    vat_input: 'vatInput', vat_payable: 'vatPayable',
+    taxable_sales: 'taxableSales', exempt_sales: 'exemptSales',
+    zero_rated_sales: 'zeroRatedSales', estimated_income_tax: 'estimatedIncomeTax',
+    filed_date: 'filedDate', filed_by: 'filedBy'
+  },
+  TaxRate: {
+    id: '_id', tax_type: 'taxType', effective_from: 'effectiveFrom',
+    effective_to: 'effectiveTo', is_active: 'isActive',
+    legal_reference: 'legalReference', created_by: 'createdBy'
+  },
+  TaxSettings: {
+    id: '_id', business_name: 'businessName',
+    vat_registration_status: 'vatRegistrationStatus',
+    vat_registration_number: 'vatRegistrationNumber', vat_rate: 'vatRate',
+    tax_period: 'taxPeriod', taxpayer_category: 'taxpayerCategory',
+    price_includes_tax: 'priceIncludesTax',
+    withholding_tax_rate: 'withholdingTaxRate',
+    effective_date: 'effectiveDate', is_active: 'isActive',
+    updated_by: 'updatedBy', updated_by_name: 'updatedByName'
+  },
+  Giveaway: {
+    id: '_id', image_url: 'imageUrl', image_public_id: 'imagePublicId',
+    start_date: 'startDate', end_date: 'endDate',
+    is_active: 'isActive', created_by: 'createdBy'
+  },
+  Counter: { id: '_id' },
+  Supplier: {
+    id: '_id', contact_person: 'contactPerson', is_active: 'isActive',
+    created_by: 'createdBy', created_by_name: 'createdByName'
+  },
+  IngredientCategory: {
+    id: '_id', name_am: 'nameAm', is_active: 'isActive', created_by: 'createdBy'
+  },
+  UnitOfMeasure: {
+    id: '_id', base_unit: 'baseUnit', conversion_factor: 'conversionFactor',
+    is_system: 'isSystem', is_active: 'isActive', created_by: 'createdBy'
+  },
+  UnitConversion: {
+    id: '_id', from_unit: 'fromUnit', to_unit: 'toUnit',
+    from_unit_id: 'fromUnitId', to_unit_id: 'toUnitId',
+    conversion_factor: 'conversionFactor', is_system: 'isSystem',
+    created_by: 'createdBy'
+  },
+  DeliveryMaterial: {
+    id: '_id', custom_category: 'customCategory',
+    quantity_in_stock: 'quantityInStock', is_active: 'isActive',
+    created_by: 'createdBy', created_by_name: 'createdByName'
+  },
+  Expense: {
+    id: '_id', expense_date: 'expenseDate', payment_method: 'paymentMethod',
+    receipt_number: 'receiptNumber', recorded_by: 'recordedBy',
+    recorded_by_name: 'recordedByName', approved_by: 'approvedBy'
+  }
+};
+
+const tableColumnCache = new Map();
+const toCamel = (value) => value.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
+const toSnake = (value) => value.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
+const idOf = (value) => value && typeof value === 'object' ? value._id || value.id : value;
+const asDbValue = (value) => value && typeof value === 'object' && !(value instanceof Date)
+  ? idOf(value) : value;
+
+const getTableColumns = async (connection, table) => {
+  if (!tableColumnCache.has(table)) {
+    tableColumnCache.set(table, connection.query(`SHOW COLUMNS FROM \`${table}\``)
+      .then(([rows]) => new Map(rows.map((row) => [row.Field, row.Type]))));
+  }
+  return tableColumnCache.get(table);
+};
+
+const mapRow = (modelName, row, columnTypes) => {
+  const aliases = COLUMN_FIELDS[modelName] || {};
+  const reverse = Object.fromEntries(Object.entries(aliases).map(([column, field]) => [column, field]));
+  const result = {};
+  for (const [column, rawValue] of Object.entries(row)) {
+    if (column === 'id') {
+      result._id = rawValue;
+      continue;
+    }
+    if (column === 'delivery_duration'
+      || (modelName === 'Order' && ['assigned_at_chef', 'assigned_at_delivery', 'assigned_at_waiter'].includes(column))) continue;
+    let value = rawValue;
+    if (/^tinyint\(1\)/i.test(columnTypes.get(column) || '')) value = Boolean(value);
+    else if (/^(decimal|float|double|int|bigint|smallint|mediumint)/i.test(columnTypes.get(column) || '') && value !== null) {
+      value = Number(value);
+    }
+    const field = reverse[column] || toCamel(column);
+    if (field.includes('.')) continue;
+    result[field] = value;
+  }
+  if (modelName === 'Order') {
+    result.assignedAt = {
+      chef: row.assigned_at_chef || null,
+      delivery: row.assigned_at_delivery || null,
+      waiter: row.assigned_at_waiter || null
+    };
+  }
+  return result;
+};
 const DATE_FIELDS = new Set([
   'createdAt', 'updatedAt', 'paidAt', 'processedAt', 'startDate', 'endDate',
   'expenseDate', 'purchasedAt', 'archivedAt', 'lotteryPrizeClaimedAt',
@@ -38,11 +305,6 @@ const revive = (value, key = '', customDateFields = []) => {
     result[childKey] = revive(childValue, childKey, customDateFields);
   }
   return result;
-};
-
-const parseRow = (value) => {
-  if (typeof value === 'string') return revive(JSON.parse(value));
-  return revive(value);
 };
 
 const getPath = (value, path) => {
@@ -464,6 +726,8 @@ const aggregate = async (documents, pipeline, model) => {
 
 const createModel = (name, options = {}) => {
   const collection = options.collection || `${name.toLowerCase()}s`;
+  const table = TABLES[name];
+  if (!table) throw new Error(`No normalized MySQL table configured for model ${name}`);
   const defaults = options.defaults || {};
   const dateFields = (options.dateFields || []).map((field) => field.split('.').pop());
   const uniqueFields = options.uniqueFields || [];
@@ -506,20 +770,272 @@ const createModel = (name, options = {}) => {
     return doc;
   };
 
+  const fieldsFor = (record) => {
+    const aliases = COLUMN_FIELDS[name] || {};
+    const fieldToColumn = Object.fromEntries(Object.entries(aliases).map(([column, field]) => [field, column]));
+    const fields = {};
+    for (const [field, value] of Object.entries(record)) {
+      if (field.startsWith('_') && field !== '_id') continue;
+      if (['items', 'statusHistory', 'purchases', 'ingredients', 'extraPermissions',
+        'deniedPermissions', 'pageAccessOverrides', 'deliveryAddress', 'notificationsSent',
+        'assignedAt', 'totalItems', 'totalPrice'].includes(field)) continue;
+      let column = fieldToColumn[field] || toSnake(field);
+      if (name === 'Order' && field === 'deliveryDuration') continue;
+      if (name === 'MenuItem' && field === 'category') column = 'category_id';
+      if (name === 'Ingredient' && field === 'category') column = 'category_name';
+      if (name === 'Ingredient' && field === 'unit') column = 'unit_label';
+      if (name === 'Ingredient' && field === 'supplier') column = 'supplier_name';
+      if (name === 'Order' && field === 'change') column = 'change_amount';
+      fields[column] = asDbValue(value);
+    }
+    if (name === 'Order') {
+      fields.assigned_at_chef = record.assignedAt && record.assignedAt.chef || null;
+      fields.assigned_at_delivery = record.assignedAt && record.assignedAt.delivery || null;
+      fields.assigned_at_waiter = record.assignedAt && record.assignedAt.waiter || null;
+    }
+    return fields;
+  };
+
+  const insertChildRows = async (connection, childTable, ownerColumn, ownerId, rows) => {
+    await connection.query(`DELETE FROM \`${childTable}\` WHERE \`${ownerColumn}\` = ?`, [ownerId]);
+    for (const row of rows) {
+      const columns = Object.keys(row);
+      await connection.query(
+        `INSERT INTO \`${childTable}\` (${columns.map((column) => `\`${column}\``).join(', ')})
+         VALUES (${columns.map(() => '?').join(', ')})`,
+        columns.map((column) => asDbValue(row[column]) ?? null)
+      );
+    }
+  };
+
+  const writeChildren = async (connection, doc) => {
+    const id = String(doc._id);
+    if (name === 'Order') {
+      await insertChildRows(connection, 'order_items', 'order_id', id, (doc.items || []).map((item, position) => ({
+        id: String(item._id || objectId()), order_id: id, menu_item_id: asDbValue(item.menuItem) || null,
+        name: item.name || '', category: item.category || null, quantity: Number(item.quantity) || 0,
+        price: Number(item.price) || 0, position
+      })));
+      await insertChildRows(connection, 'order_status_history', 'order_id', id, (doc.statusHistory || []).map((item, position) => ({
+        id: String(item._id || objectId()), order_id: id, status: item.status || '',
+        changed_by: asDbValue(item.changedBy) || null, changed_at: item.changedAt || null,
+        notes: item.notes || null, position
+      })));
+      const flags = doc.notificationsSent || {};
+      await connection.query(
+        `INSERT INTO order_notification_flags
+          (order_id, chef_assigned, delivery_assigned, order_ready, order_delivered)
+         VALUES (?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE chef_assigned = VALUES(chef_assigned),
+          delivery_assigned = VALUES(delivery_assigned), order_ready = VALUES(order_ready),
+          order_delivered = VALUES(order_delivered)`,
+        [id, Boolean(flags.chefAssigned), Boolean(flags.deliveryAssigned),
+          Boolean(flags.orderReady), Boolean(flags.orderDelivered)]
+      );
+      const address = doc.deliveryAddress;
+      await connection.query('DELETE FROM order_delivery_addresses WHERE order_id = ?', [id]);
+      if (address && typeof address === 'object') {
+        await connection.query(
+          `INSERT INTO order_delivery_addresses
+            (order_id, street, area, building, floor, city, additional_info)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          [id, address.street || null, address.area || null, address.building || null,
+            address.floor || null, address.city || null, address.additionalInfo || null]
+        );
+      }
+    } else if (name === 'MenuItem') {
+      const ingredients = await Promise.all((doc.ingredients || []).map(async (entry, position) => {
+        const ingredientName = typeof entry === 'string' ? entry : entry.name || '';
+        let ingredientId = asDbValue(entry && typeof entry === 'object' ? entry.ingredient || entry._id : null);
+        if (!ingredientId && ingredientName) {
+          const [matchesFound] = await connection.query('SELECT id FROM ingredients WHERE name = ? LIMIT 1', [ingredientName]);
+          ingredientId = matchesFound[0] && matchesFound[0].id;
+        }
+        return {
+          id: `${id}-${position}-${objectId()}`, menu_item_id: id,
+          ingredient_id: ingredientId || null, ingredient_name: ingredientName, position
+        };
+      }));
+      await insertChildRows(connection, 'menu_item_ingredients', 'menu_item_id', id, ingredients);
+    } else if (name === 'Recipe' || name === 'RecipeVersion') {
+      const ownerColumn = name === 'Recipe' ? 'recipe_id' : 'recipe_version_id';
+      const rows = (doc.items || []).map((item, position) => ({
+        id: String(item._id || objectId()), recipe_id: name === 'Recipe' ? id : null,
+        recipe_version_id: name === 'RecipeVersion' ? id : null,
+        ingredient_id: asDbValue(item.ingredient) || null, ingredient_name: item.ingredientName || '',
+        unit_id: asDbValue(item.unit) || null, unit_abbreviation: item.unitAbbreviation || '',
+        quantity: Number(item.quantity) || 0, notes: item.notes || null,
+        unit_cost: Number(item.unitCost) || 0, total_cost: Number(item.totalCost) || 0, position
+      }));
+      await insertChildRows(connection, 'recipe_ingredients', ownerColumn, id, rows);
+    } else if (name === 'PurchaseOrder') {
+      await insertChildRows(connection, 'purchase_order_items', 'purchase_order_id', id,
+        (doc.items || []).map((item, position) => ({
+          id: String(item._id || objectId()), purchase_order_id: id,
+          ingredient_id: asDbValue(item.ingredient) || null, ingredient_name: item.ingredientName || '',
+          unit_id: asDbValue(item.unit) || null, unit_abbreviation: item.unitAbbreviation || '',
+          ordered_quantity: Number(item.orderedQuantity) || 0,
+          received_quantity: Number(item.receivedQuantity) || 0,
+          unit_cost: Number(item.unitCost) || 0, total_cost: Number(item.totalCost) || 0,
+          is_received: Boolean(item.isReceived), received_at: item.receivedAt || null,
+          notes: item.notes || null, position
+        })));
+    } else if (name === 'Ingredient') {
+      await insertChildRows(connection, 'ingredient_purchases', 'ingredient_id', id,
+        (doc.purchases || []).map((item, position) => ({
+          id: String(item._id || objectId()), ingredient_id: id,
+          purchased_by: asDbValue(item.purchasedBy) || null, purchased_at: item.purchasedAt || null,
+          quantity: item.quantity == null ? null : Number(item.quantity),
+          unit_cost: item.unitCost == null ? null : Number(item.unitCost),
+          supplier_name: item.supplier || null, notes: item.notes || null, position
+        })));
+    } else if (name === 'User') {
+      const permissions = [
+        ...(doc.extraPermissions || []).map((permission) => ({ user_id: id, permission: String(permission), permission_type: 'extra' })),
+        ...(doc.deniedPermissions || []).map((permission) => ({ user_id: id, permission: String(permission), permission_type: 'denied' }))
+      ];
+      await insertChildRows(connection, 'user_permissions', 'user_id', id, permissions);
+      const pageAccess = Object.entries(doc.pageAccessOverrides || {}).map(([page, value]) => ({
+        user_id: id, page, can_read: value.canRead == null ? null : Boolean(value.canRead),
+        can_write: value.canWrite == null ? null : Boolean(value.canWrite)
+      }));
+      await insertChildRows(connection, 'user_page_access', 'user_id', id, pageAccess);
+    }
+  };
+
   const rowsFrom = async (connection, lock = false) => {
-    const [rows] = await connection.query(
-      `SELECT document_id, document_json, created_at, updated_at
-       FROM app_documents WHERE collection_name = ?${lock ? ' FOR UPDATE' : ''}`,
-      [collection]
-    );
-    const hasValidDate = (value) => value != null && Number.isFinite(new Date(value).getTime());
-    return rows.map((row) => {
-      const document = parseRow(row.document_json);
-      if (document._id === undefined) document._id = row.document_id;
-      if (!hasValidDate(document.createdAt) && row.created_at) document.createdAt = new Date(row.created_at);
-      if (!hasValidDate(document.updatedAt) && row.updated_at) document.updatedAt = new Date(row.updated_at);
-      return document;
-    });
+    const columnTypes = await getTableColumns(connection, table);
+    if (name === 'Ingredient' && lock) {
+      await connection.query('SELECT id FROM ingredients FOR UPDATE');
+    }
+    const selectSql = name === 'Ingredient'
+      ? `SELECT i.*, category.name AS resolved_category_name,
+          unit.abbreviation AS resolved_unit_label, supplier.name AS resolved_supplier_name
+         FROM ingredients i
+         LEFT JOIN ingredient_categories category ON category.id = i.category_id
+         LEFT JOIN units_of_measure unit ON unit.id = i.unit_id
+         LEFT JOIN suppliers supplier ON supplier.id = i.supplier_id`
+      : `SELECT * FROM \`${table}\`${lock ? ' FOR UPDATE' : ''}`;
+    const [rows] = await connection.query(selectSql);
+    const documents = rows.map((row) => mapRow(name, row, columnTypes));
+    if (name === 'Ingredient') {
+      documents.forEach((doc, index) => {
+        doc.category = doc.category || rows[index].resolved_category_name || null;
+        doc.unit = doc.unit || rows[index].resolved_unit_label || null;
+        doc.supplier = doc.supplier || rows[index].resolved_supplier_name || null;
+        delete doc.resolvedCategoryName;
+        delete doc.resolvedUnitLabel;
+        delete doc.resolvedSupplierName;
+      });
+    }
+    if (!documents.length) return documents;
+    const ids = documents.map((doc) => String(doc._id));
+    const loadChildren = async (childTable, foreignKey, mapper) => {
+      const values = new Map(ids.map((id) => [id, []]));
+      for (let offset = 0; offset < ids.length; offset += 500) {
+        const batch = ids.slice(offset, offset + 500);
+        const [children] = await connection.query(
+          `SELECT * FROM \`${childTable}\` WHERE \`${foreignKey}\` IN (${batch.map(() => '?').join(', ')}) ORDER BY position`,
+          batch
+        );
+        for (const child of children) values.get(String(child[foreignKey])).push(mapper(child));
+      }
+      return values;
+    };
+    if (name === 'Order') {
+      const [items, history, flags, addresses] = await Promise.all([
+        loadChildren('order_items', 'order_id', (row) => ({
+          _id: row.id, menuItem: row.menu_item_id, name: row.name, category: row.category,
+          quantity: Number(row.quantity), price: Number(row.price)
+        })),
+        loadChildren('order_status_history', 'order_id', (row) => ({
+          _id: row.id, status: row.status, changedBy: row.changed_by,
+          changedAt: row.changed_at, notes: row.notes
+        })),
+        connection.query(`SELECT * FROM order_notification_flags WHERE order_id IN (${ids.map(() => '?').join(', ')})`, ids),
+        connection.query(`SELECT * FROM order_delivery_addresses WHERE order_id IN (${ids.map(() => '?').join(', ')})`, ids)
+      ]);
+      const flagMap = new Map(flags[0].map((row) => [String(row.order_id), {
+        chefAssigned: Boolean(row.chef_assigned), deliveryAssigned: Boolean(row.delivery_assigned),
+        orderReady: Boolean(row.order_ready), orderDelivered: Boolean(row.order_delivered)
+      }]));
+      const addressMap = new Map(addresses[0].map((row) => [String(row.order_id), {
+        street: row.street, area: row.area, building: row.building, floor: row.floor,
+        city: row.city, additionalInfo: row.additional_info
+      }]));
+      documents.forEach((doc) => {
+        doc.items = items.get(String(doc._id));
+        doc.statusHistory = history.get(String(doc._id));
+        doc.notificationsSent = flagMap.get(String(doc._id)) || {
+          chefAssigned: false, deliveryAssigned: false, orderReady: false, orderDelivered: false
+        };
+        doc.deliveryAddress = addressMap.get(String(doc._id));
+      });
+    } else if (name === 'MenuItem') {
+      const ingredients = await loadChildren('menu_item_ingredients', 'menu_item_id', (row) => row.ingredient_name);
+      documents.forEach((doc) => { doc.ingredients = ingredients.get(String(doc._id)); });
+      const [categories] = await connection.query(
+        `SELECT mi.id, mc.value FROM menu_items mi LEFT JOIN menu_categories mc ON mc.id = mi.category_id
+         WHERE mi.id IN (${ids.map(() => '?').join(', ')})`,
+        ids
+      );
+      const categoryMap = new Map(categories.map((row) => [String(row.id), row.value]));
+      documents.forEach((doc) => {
+        const row = rows.find((entry) => String(entry.id) === String(doc._id));
+        doc.category = categoryMap.get(String(doc._id)) || (row && row.category_id) || null;
+      });
+    } else if (name === 'Recipe' || name === 'RecipeVersion') {
+      const ownerColumn = name === 'Recipe' ? 'recipe_id' : 'recipe_version_id';
+      const items = await loadChildren('recipe_ingredients', ownerColumn, (row) => ({
+        _id: row.id, ingredient: row.ingredient_id, ingredientName: row.ingredient_name,
+        unit: row.unit_id, unitAbbreviation: row.unit_abbreviation,
+        quantity: Number(row.quantity), notes: row.notes, unitCost: Number(row.unit_cost),
+        totalCost: Number(row.total_cost)
+      }));
+      documents.forEach((doc) => { doc.items = items.get(String(doc._id)); });
+    } else if (name === 'PurchaseOrder') {
+      const items = await loadChildren('purchase_order_items', 'purchase_order_id', (row) => ({
+        _id: row.id, ingredient: row.ingredient_id, ingredientName: row.ingredient_name,
+        unit: row.unit_id, unitAbbreviation: row.unit_abbreviation,
+        orderedQuantity: Number(row.ordered_quantity), receivedQuantity: Number(row.received_quantity),
+        unitCost: Number(row.unit_cost), totalCost: Number(row.total_cost),
+        isReceived: Boolean(row.is_received), receivedAt: row.received_at, notes: row.notes
+      }));
+      documents.forEach((doc) => { doc.items = items.get(String(doc._id)); });
+    } else if (name === 'Ingredient') {
+      const purchases = await loadChildren('ingredient_purchases', 'ingredient_id', (row) => ({
+        _id: row.id, purchasedBy: row.purchased_by, purchasedAt: row.purchased_at,
+        quantity: row.quantity == null ? null : Number(row.quantity),
+        unitCost: row.unit_cost == null ? null : Number(row.unit_cost),
+        supplier: row.supplier_name, notes: row.notes
+      }));
+      documents.forEach((doc) => { doc.purchases = purchases.get(String(doc._id)); });
+    } else if (name === 'User') {
+      const [permissions, pageAccess] = await Promise.all([
+        connection.query(`SELECT * FROM user_permissions WHERE user_id IN (${ids.map(() => '?').join(', ')})`, ids),
+        connection.query(`SELECT * FROM user_page_access WHERE user_id IN (${ids.map(() => '?').join(', ')})`, ids)
+      ]);
+      const permissionMap = new Map(ids.map((id) => [id, { extra: [], denied: [] }]));
+      permissions[0].forEach((row) => {
+        const values = permissionMap.get(String(row.user_id));
+        if (row.permission_type === 'extra') values.extra.push(row.permission);
+        if (row.permission_type === 'denied') values.denied.push(row.permission);
+      });
+      const accessMap = new Map(ids.map((id) => [id, {}]));
+      pageAccess[0].forEach((row) => {
+        accessMap.get(String(row.user_id))[row.page] = {
+          canRead: row.can_read == null ? null : Boolean(row.can_read),
+          canWrite: row.can_write == null ? null : Boolean(row.can_write)
+        };
+      });
+      documents.forEach((doc) => {
+        const userPermissions = permissionMap.get(String(doc._id));
+        doc.extraPermissions = userPermissions.extra;
+        doc.deniedPermissions = userPermissions.denied;
+        doc.pageAccessOverrides = accessMap.get(String(doc._id));
+      });
+    }
+    return documents;
   };
 
   const saveRecord = async (record, sessionConnection) => {
@@ -548,12 +1064,53 @@ const createModel = (name, options = {}) => {
           throw error;
         }
       }
+      const columns = await getTableColumns(connection, table);
+      const values = fieldsFor(doc);
+      values.id = String(doc._id);
+      values.created_at = doc.createdAt;
+      values.updated_at = doc.updatedAt;
+      if (name === 'MenuItem') {
+        const category = doc.category;
+        if (category != null) {
+          const [categoryRows] = await connection.query(
+            'SELECT id FROM menu_categories WHERE id = ? OR value = ? OR name = ? LIMIT 1',
+            [String(category), String(category), String(category)]
+          );
+          values.category_id = categoryRows[0] ? categoryRows[0].id : null;
+        }
+      }
+      if (name === 'Ingredient') {
+        const categoryValue = asDbValue(doc.categoryId || doc.category);
+        const unitValue = asDbValue(doc.unitId || doc.unit);
+        const supplierValue = asDbValue(doc.supplierId || doc.supplier);
+        const [categoryRows] = categoryValue
+          ? await connection.query('SELECT id FROM ingredient_categories WHERE id = ? OR name = ? LIMIT 1', [String(categoryValue), String(categoryValue)])
+          : [[]];
+        const [unitRows] = unitValue
+          ? await connection.query('SELECT id, abbreviation FROM units_of_measure WHERE id = ? OR name = ? OR abbreviation = ? LIMIT 1', [String(unitValue), String(unitValue), String(unitValue)])
+          : [[]];
+        const [supplierRows] = supplierValue
+          ? await connection.query('SELECT id FROM suppliers WHERE id = ? OR name = ? LIMIT 1', [String(supplierValue), String(supplierValue)])
+          : [[]];
+        values.category_id = categoryRows[0] ? categoryRows[0].id : null;
+        values.unit_id = unitRows[0] ? unitRows[0].id : null;
+        values.supplier_id = supplierRows[0] ? supplierRows[0].id : null;
+        values.category_name = categoryRows[0] ? null : (doc.category || null);
+        values.unit_label = unitRows[0] ? null : (doc.unit || null);
+        values.supplier_name = supplierRows[0] ? null : (doc.supplier || null);
+      }
+      for (const column of Object.keys(values)) {
+        if (!columns.has(column)) delete values[column];
+      }
+      const fieldNames = Object.keys(values);
       await connection.query(
-        `INSERT INTO app_documents (collection_name, document_id, document_json)
-         VALUES (?, ?, CAST(? AS JSON))
-         ON DUPLICATE KEY UPDATE document_json = VALUES(document_json)`,
-        [collection, String(doc._id), JSON.stringify(doc)]
+        `INSERT INTO \`${table}\` (${fieldNames.map((field) => `\`${field}\``).join(', ')})
+         VALUES (${fieldNames.map(() => '?').join(', ')})
+         ON DUPLICATE KEY UPDATE ${fieldNames.filter((field) => field !== 'id')
+    .map((field) => `\`${field}\` = VALUES(\`${field}\`)`).join(', ') || '`id` = VALUES(`id`)'} `,
+        fieldNames.map((field) => asDbValue(values[field]) ?? null)
       );
+      await writeChildren(connection, doc);
       if (!sessionConnection) await connection.commit();
       return reviveDocument(doc);
     } catch (error) {
@@ -582,8 +1139,8 @@ const createModel = (name, options = {}) => {
       const connection = await database.getConnection();
       try {
         await connection.query(
-          'DELETE FROM app_documents WHERE collection_name = ? AND document_id = ?',
-          [collection, String(this._id)]
+          `DELETE FROM \`${table}\` WHERE id = ?`,
+          [String(this._id)]
         );
         return { deletedCount: 1 };
       } finally {
@@ -591,13 +1148,19 @@ const createModel = (name, options = {}) => {
       }
     }
 
-    async populate(path, projection) {
+    async populate(path, projection, recordsCache) {
       const parts = path.split('.');
       const field = parts.pop();
       const populateModel = options.populate && (options.populate[path] || options.populate[parts[0] || field]);
       if (!populateModel) return this;
       const foreignModel = modelRegistry.get(populateModel);
       if (!foreignModel) return this;
+      let recordsById = recordsCache && recordsCache.get(foreignModel);
+      if (!recordsById) {
+        const records = await foreignModel._all();
+        recordsById = new Map(records.map((record) => [String(record._id), record]));
+        if (recordsCache) recordsCache.set(foreignModel, recordsById);
+      }
       let parents = [this];
       for (const part of parts) {
         parents = parents.flatMap((parent) => {
@@ -607,7 +1170,8 @@ const createModel = (name, options = {}) => {
       }
       for (const parent of parents) {
         if (parent && parent[field]) {
-          parent[field] = await foreignModel.findById(parent[field], projection);
+          const record = recordsById.get(String(parent[field]));
+          parent[field] = record ? foreignModel._materialize(record, projection) : null;
         }
       }
       return this;
@@ -690,8 +1254,9 @@ const createModel = (name, options = {}) => {
       }
       if (this.skipCount) output = output.slice(this.skipCount);
       if (this.limitCount !== null) output = output.slice(0, this.limitCount);
+      const recordsCache = new Map();
       for (const populate of this.populates) {
-        for (const doc of output) await doc.populate(populate.path, populate.select);
+        for (const doc of output) await doc.populate(populate.path, populate.select, recordsCache);
       }
       output = output.map((doc) => {
         const hidden = Model.hiddenFields || [];
@@ -714,6 +1279,17 @@ const createModel = (name, options = {}) => {
     static get collection() { return { name: collection }; }
     static get modelName() { return name; }
     static get hiddenFields() { return options.hiddenFields || []; }
+    static _materialize(record, selection) {
+      const doc = reviveDocument(record);
+      const selected = selection
+        ? (Array.isArray(selection) ? selection : String(selection).split(/\s+/))
+        : [];
+      const defaultHidden = Model.hiddenFields
+        .filter((field) => !selected.includes(`+${field}`))
+        .map((field) => `-${field}`);
+      const userSelection = Array.isArray(selection) ? selection.join(' ') : selection;
+      return reviveDocument(project(doc, [...defaultHidden, userSelection].filter(Boolean).join(' ')));
+    }
     static async _all(connection) {
       const own = connection || await database.getConnection();
       try { return await rowsFrom(own); }
@@ -757,8 +1333,8 @@ const createModel = (name, options = {}) => {
         const ids = rows.filter((doc) => matches(doc, query)).map((doc) => String(doc._id));
         if (ids.length) {
           await connection.query(
-            `DELETE FROM app_documents WHERE collection_name = ? AND document_id IN (${ids.map(() => '?').join(',')})`,
-            [collection, ...ids]
+            `DELETE FROM \`${table}\` WHERE id IN (${ids.map(() => '?').join(',')})`,
+            ids
           );
         }
         await connection.commit();
@@ -933,6 +1509,7 @@ const createModel = (name, options = {}) => {
 
   modelRegistry.set(name, Model);
   modelRegistry.set(collection, Model);
+  modelRegistry.set(table, Model);
   return Model;
 };
 

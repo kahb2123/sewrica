@@ -1,7 +1,7 @@
 ﻿const StockAdjustment = require('../models/StockAdjustment');
 const Ingredient = require('../models/Ingredient');
 const FinancialTransaction = require('../models/FinancialTransaction');
-const startDocumentTransaction = require('../utils/documentTransaction');
+const startMysqlTransaction = require('../utils/mysqlTransaction');
 
 // @desc    Get all stock adjustments
 // @route   GET /api/stock-adjustments
@@ -40,7 +40,7 @@ const getAllStockAdjustments = async (req, res) => {
 // @route   POST /api/stock-adjustments
 // @access  Private (admin, supply_chain)
 const createStockAdjustment = async (req, res) => {
-  const transaction = await startDocumentTransaction(StockAdjustment);
+  const transaction = await startMysqlTransaction();
   const { session } = transaction;
   try {
     const {

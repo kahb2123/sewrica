@@ -1,4 +1,4 @@
-﻿const { createModel } = require('./documentModel');
+﻿const { createModel } = require('./mysqlModel');
 
 module.exports = createModel('TaxTransaction', {
   populate: { taxPeriod: 'TaxPeriod', createdBy: 'User', recordedBy: 'User' },

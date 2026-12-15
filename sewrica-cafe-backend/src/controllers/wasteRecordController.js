@@ -2,7 +2,7 @@
 const Ingredient = require('../models/Ingredient');
 const FinancialTransaction = require('../models/FinancialTransaction');
 const Order = require('../models/Order');
-const startDocumentTransaction = require('../utils/documentTransaction');
+const startMysqlTransaction = require('../utils/mysqlTransaction');
 
 // @desc    Get all waste records
 // @route   GET /api/waste-records
@@ -41,7 +41,7 @@ const getAllWasteRecords = async (req, res) => {
 // @route   POST /api/waste-records
 // @access  Private (admin, supply_chain, cook)
 const createWasteRecord = async (req, res) => {
-  const transaction = await startDocumentTransaction(WasteRecord);
+  const transaction = await startMysqlTransaction();
   const { session } = transaction;
   try {
     const {

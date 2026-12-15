@@ -1,7 +1,7 @@
 ﻿const SupplierPayment = require('../models/SupplierPayment');
 const PurchaseOrder = require('../models/PurchaseOrder');
 const FinancialTransaction = require('../models/FinancialTransaction');
-const startDocumentTransaction = require('../utils/documentTransaction');
+const startMysqlTransaction = require('../utils/mysqlTransaction');
 
 // @desc    Get all supplier payments
 // @route   GET /api/supplier-payments
@@ -39,7 +39,7 @@ const getAllSupplierPayments = async (req, res) => {
 // @route   POST /api/supplier-payments
 // @access  Private (admin, supply_chain)
 const createSupplierPayment = async (req, res) => {
-  const transaction = await startDocumentTransaction(SupplierPayment);
+  const transaction = await startMysqlTransaction();
   const { session } = transaction;
   try {
     const { supplier, amount, paymentMethod, paymentDate, referenceNumber, notes, purchaseOrder } = req.body;

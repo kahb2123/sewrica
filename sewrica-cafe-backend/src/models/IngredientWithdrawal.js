@@ -1,4 +1,4 @@
-const { createModel } = require('./documentModel');
+const { createModel } = require('./mysqlModel');
 
 const WITHDRAWAL_REASONS = ['consumption', 'waste', 'damage', 'correction', 'other'];
 const IngredientWithdrawal = createModel('IngredientWithdrawal', {

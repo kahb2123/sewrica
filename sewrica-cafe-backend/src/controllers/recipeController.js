@@ -3,8 +3,8 @@ const RecipeVersion = require('../models/RecipeVersion');
 const Ingredient = require('../models/Ingredient');
 const UnitOfMeasure = require('../models/UnitOfMeasure');
 const MenuItem = require('../models/MenuItem');
-const { objectId } = require('../models/documentModel');
-const startDocumentTransaction = require('../utils/documentTransaction');
+const { objectId } = require('../utils/ids');
+const startMysqlTransaction = require('../utils/mysqlTransaction');
 
 // @desc    Get all recipes
 // @route   GET /api/recipes
@@ -111,7 +111,7 @@ const getRecipe = async (req, res) => {
 // @route   POST /api/recipes
 // @access  Private (admin, supply_chain)
 const createRecipe = async (req, res) => {
-  const transaction = await startDocumentTransaction(Recipe);
+  const transaction = await startMysqlTransaction();
   const { session } = transaction;
   try {
     const {
@@ -250,7 +250,7 @@ const createRecipe = async (req, res) => {
 // @route   PATCH /api/recipes/:id
 // @access  Private (admin, supply_chain)
 const updateRecipe = async (req, res) => {
-  const transaction = await startDocumentTransaction(Recipe);
+  const transaction = await startMysqlTransaction();
   const { session } = transaction;
   try {
     const { category, prepTime, preparationYield, portionSize, instructions, items, changeReason, updatedByName } = req.body;
