@@ -2,7 +2,18 @@ const socketIo = require('socket.io');
 
 let io;
 
-const initSocket = (server, allowedOrigins) => {
+const initSocket = (server, allowedOrigins = []) => {
+  const configuredOrigins = (process.env.CORS_ORIGINS || '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  const permittedOrigins = new Set([
+    ...allowedOrigins,
+    'https://sewrica.com',
+    'https://www.sewrica.com',
+    ...configuredOrigins
+  ]);
+
   io = socketIo(server, {
     cors: {
       origin: function(origin, callback) {
@@ -10,13 +21,13 @@ const initSocket = (server, allowedOrigins) => {
         if (origin.match(/^http:\/\/localhost:\d+$/) || origin.match(/^http:\/\/127\.0\.0\.1:\d+$/)) {
           return callback(null, true);
         }
-        if (allowedOrigins.indexOf(origin) !== -1) {
+        if (permittedOrigins.has(origin)) {
           return callback(null, true);
         }
         if (origin && origin.match && origin.match(/\.vercel\.app$/)) {
           return callback(null, true);
         }
-        callback(null, true);
+        callback(new Error('Not allowed by CORS'));
       },
       credentials: true,
       methods: ['GET', 'POST']

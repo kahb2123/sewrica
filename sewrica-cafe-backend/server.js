@@ -14,7 +14,12 @@ const app = express();
 const server = http.createServer(app);
 
 // ========== CORS CONFIGURATION ==========
-const allowedOrigins = [
+const configuredOrigins = (process.env.CORS_ORIGINS || '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+const allowedOrigins = [...new Set([
   // Production URLs
   'https://sewrica-cafe-frontend.vercel.app',
   'https://sewrica-cafe-frontend-git-main-kahb2123s-projects.vercel.app',
@@ -22,6 +27,8 @@ const allowedOrigins = [
   'https://intuitive-youth-production-d56f17f0.up.railway.app',
   'https://kahb2123.github.io',
   'https://sewrica-cafe-backend.onrender.com',
+  'https://sewrica.com',
+  'https://www.sewrica.com',
   
   // Local development URLs (any port)
   'http://localhost:5173',
@@ -31,8 +38,9 @@ const allowedOrigins = [
   'http://localhost:3001',
   'http://127.0.0.1:5173',
   'http://127.0.0.1:5174',
-  'http://127.0.0.1:3000'
-];
+  'http://127.0.0.1:3000',
+  ...configuredOrigins
+])];
 
 // Main CORS configuration - this handles OPTIONS preflight automatically
 app.use(cors({
@@ -105,7 +113,7 @@ const io = socketIo(server, {
       if (origin && origin.match && origin.match(/\.vercel\.app$/)) {
         return callback(null, true);
       }
-      callback(null, true);
+      callback(new Error('Not allowed by CORS'));
     },
     credentials: true,
     methods: ['GET', 'POST']
