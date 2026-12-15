@@ -231,7 +231,90 @@ const toSnake = (value) => value.replace(/[A-Z]/g, (letter) => `_${letter.toLowe
 const idOf = (value) => value && typeof value === 'object' ? value._id || value.id : value;
 const asDbValue = (value) => value && typeof value === 'object' && !(value instanceof Date)
   ? idOf(value) : value;
+const columnForField = (modelName, field) => {
+  if (field === '_id' || field === 'id') return 'id';
+  if (modelName === 'Order' && /^assignedAt\.(chef|delivery|waiter)$/.test(field)) {
+    return `assigned_at_${field.split('.')[1]}`;
+  }
+  const alias = Object.entries(COLUMN_FIELDS[modelName] || {})
+    .find(([, modelField]) => modelField === field);
+  const column = alias ? alias[0] : toSnake(field);
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(column)) {
+    throw new TypeError(`Unsupported SQL field for ${modelName}: ${field}`);
+  }
+  return column;
+};
+const compileSqlFilter = (modelName, filter = {}, tableAlias = '') => {
+  const values = [];
+  const columnSql = (field) => {
+    const column = `\`${columnForField(modelName, field)}\``;
+    return tableAlias ? `${tableAlias}.${column}` : column;
+  };
+  const compileValue = (field, condition) => {
+    const column = columnSql(field);
+    if (condition === null) return `${column} IS NULL`;
+    if (condition instanceof RegExp) {
+      values.push(condition.source);
+      return `${column} REGEXP ?`;
+    }
+    if (!condition || typeof condition !== 'object' || condition instanceof Date || Array.isArray(condition)) {
+      values.push(asDbValue(condition));
+      return `${column} = ?`;
+    }
 
+    const operators = Object.entries(condition);
+    if (!operators.length || operators.some(([operator]) => !operator.startsWith('$'))) {
+      values.push(asDbValue(condition));
+      return `${column} = ?`;
+    }
+    const clauses = operators.map(([operator, expected]) => {
+      if (operator === '$options') return '';
+      if (operator === '$eq' || operator === '$ne') {
+        if (expected === null) return `${column} IS ${operator === '$ne' ? 'NOT ' : ''}NULL`;
+        values.push(asDbValue(expected));
+        return `${column} ${operator === '$ne' ? '<>' : '='} ?`;
+      }
+      if (['$gt', '$gte', '$lt', '$lte'].includes(operator)) {
+        values.push(asDbValue(expected));
+        const sqlOperator = { $gt: '>', $gte: '>=', $lt: '<', $lte: '<=' }[operator];
+        return `${column} ${sqlOperator} ?`;
+      }
+      if (operator === '$in' || operator === '$nin') {
+        if (!Array.isArray(expected)) throw new TypeError(`${operator} filter must be an array`);
+        if (!expected.length) return operator === '$in' ? '0 = 1' : '1 = 1';
+        const includesNull = expected.includes(null);
+        const nonNullValues = expected.filter((value) => value !== null);
+        const inClause = nonNullValues.length
+          ? `${column} ${operator === '$nin' ? 'NOT IN' : 'IN'} (${nonNullValues.map(() => '?').join(', ')})`
+          : '';
+        values.push(...nonNullValues.map(asDbValue));
+        if (!includesNull) return inClause;
+        if (!inClause) return `${column} IS ${operator === '$nin' ? 'NOT ' : ''}NULL`;
+        return operator === '$in'
+          ? `(${inClause} OR ${column} IS NULL)`
+          : `(${inClause} AND ${column} IS NOT NULL)`;
+      }
+      if (operator === '$exists') return `${column} IS ${expected ? 'NOT ' : ''}NULL`;
+      if (operator === '$regex') {
+        values.push(expected instanceof RegExp ? expected.source : String(expected));
+        return `${column} REGEXP ?`;
+      }
+      throw new TypeError(`Unsupported SQL filter operator: ${operator}`);
+    }).filter(Boolean);
+    return clauses.length ? clauses.join(' AND ') : '1 = 1';
+  };
+  const compile = (expression) => Object.entries(expression || {}).map(([field, condition]) => {
+    if (field === '$or' || field === '$and' || field === '$nor') {
+      if (!Array.isArray(condition)) throw new TypeError(`${field} filter must be an array`);
+      const nested = condition.map(compile);
+      if (!nested.length) return field === '$or' ? '0 = 1' : '1 = 1';
+      const joined = nested.map((clause) => `(${clause})`).join(field === '$or' ? ' OR ' : ' AND ');
+      return field === '$nor' ? `NOT (${joined})` : joined;
+    }
+    return compileValue(field, condition);
+  }).join(' AND ') || '1 = 1';
+  return { where: compile(filter), values };
+};
 const getTableColumns = async (connection, table) => {
   if (!tableColumnCache.has(table)) {
     tableColumnCache.set(table, connection.query(`SHOW COLUMNS FROM \`${table}\``)
@@ -909,9 +992,12 @@ const createModel = (name, options = {}) => {
     const orderByAndLimit = Number.isInteger(recentLimit)
       ? ' ORDER BY created_at DESC LIMIT ?'
       : '';
-    if (name === 'Ingredient' && lock) {
-      await connection.query('SELECT id FROM ingredients FOR UPDATE');
-    }
+    const filter = optionsArg.filter
+      ? compileSqlFilter(name, optionsArg.filter, name === 'Ingredient' ? 'i' : '')
+      : { where: '', values: [] };
+    const whereClause = filter.where ? ` WHERE ${filter.where}` : '';
+    const limitClause = Number.isInteger(optionsArg.limit) ? ' LIMIT ?' : '';
+    const lockClause = lock ? ' FOR UPDATE' : '';
     const selectSql = name === 'Ingredient'
       ? `SELECT i.*, category.name AS resolved_category_name,
           unit.abbreviation AS resolved_unit_label, supplier.name AS resolved_supplier_name
@@ -919,11 +1005,14 @@ const createModel = (name, options = {}) => {
          LEFT JOIN ingredient_categories category ON category.id = i.category_id
          LEFT JOIN units_of_measure unit ON unit.id = i.unit_id
          LEFT JOIN suppliers supplier ON supplier.id = i.supplier_id`
-      : `SELECT * FROM \`${table}\`${lock ? ' FOR UPDATE' : ''}`;
-    const orderedSelectSql = name === 'Ingredient'
-      ? selectSql
-      : `SELECT * FROM \`${table}\`${orderByAndLimit}${lock ? ' FOR UPDATE' : ''}`;
-    const [rows] = await connection.query(orderedSelectSql, Number.isInteger(recentLimit) ? [recentLimit] : []);
+      : `SELECT * FROM \`${table}\``;
+    const orderedSelectSql = `${selectSql}${whereClause}${orderByAndLimit}${limitClause}${lockClause}`;
+    const params = [
+      ...filter.values,
+      ...(Number.isInteger(recentLimit) ? [recentLimit] : []),
+      ...(Number.isInteger(optionsArg.limit) ? [optionsArg.limit] : [])
+    ];
+    const [rows] = await connection.query(orderedSelectSql, params);
     const documents = rows.map((row) => mapRow(name, row, columnTypes));
     if (name === 'Ingredient') {
       documents.forEach((doc, index) => {
@@ -1062,9 +1151,12 @@ const createModel = (name, options = {}) => {
       for (const field of uniqueFields) {
         const value = getPath(doc, field);
         if (value === undefined || value === null || value === '') continue;
-        const existing = (await rowsFrom(connection, true)).find((candidate) =>
-          String(candidate._id) !== String(doc._id) && equal(getPath(candidate, field), value));
-        if (existing) {
+        const uniqueColumn = columnForField(name, field);
+        const [existingRows] = await connection.query(
+          `SELECT 1 FROM \`${table}\` WHERE \`${uniqueColumn}\` = ? AND id <> ? LIMIT 1`,
+          [asDbValue(value), String(doc._id)]
+        );
+        if (existingRows.length) {
           const error = new Error(`Duplicate value for ${field}`);
           error.code = 11000;
           error.keyPattern = { [field]: 1 };
@@ -1336,20 +1428,25 @@ const createModel = (name, options = {}) => {
     static async countDocuments(query = {}) {
       return (await Model._all()).filter((doc) => matches(doc, query)).length;
     }
+    static async exists(query = {}) {
+      const filter = compileSqlFilter(name, query);
+      const [rows] = await database.pool.query(
+        `SELECT 1 FROM \`${table}\` WHERE ${filter.where} LIMIT 1`,
+        filter.values
+      );
+      return rows.length > 0;
+    }
     static async deleteMany(query = {}) {
       const connection = await database.getConnection();
       try {
         await connection.beginTransaction();
-        const rows = await rowsFrom(connection, true);
-        const ids = rows.filter((doc) => matches(doc, query)).map((doc) => String(doc._id));
-        if (ids.length) {
-          await connection.query(
-            `DELETE FROM \`${table}\` WHERE id IN (${ids.map(() => '?').join(',')})`,
-            ids
-          );
-        }
+        const filter = compileSqlFilter(name, query);
+        const [result] = await connection.query(
+          `DELETE FROM \`${table}\` WHERE ${filter.where}`,
+          filter.values
+        );
         await connection.commit();
-        return { deletedCount: ids.length };
+        return { deletedCount: result.affectedRows || 0 };
       } catch (error) {
         await connection.rollback();
         throw error;
@@ -1372,8 +1469,8 @@ const createModel = (name, options = {}) => {
         const ownConnection = !(optionsArg.session && optionsArg.session.connection);
         try {
           if (ownConnection) await connection.beginTransaction();
-          const rows = await rowsFrom(connection, true);
-          let record = rows.find((doc) => matches(doc, query));
+          const rows = await rowsFrom(connection, true, { filter: query, limit: 1 });
+          let record = rows[0] || null;
           const before = record ? clone(record) : null;
           if (!record && optionsArg.upsert) {
             record = {};
@@ -1406,16 +1503,49 @@ const createModel = (name, options = {}) => {
       const ownConnection = !(optionsArg.session && optionsArg.session.connection);
       try {
         if (ownConnection) await connection.beginTransaction();
-        const rows = await rowsFrom(connection, true);
-        let modifiedCount = 0;
-        for (const record of rows.filter((doc) => matches(doc, query))) {
-          const original = JSON.stringify(record);
-          applyUpdate(record, update);
-          if (JSON.stringify(record) !== original) {
-            await saveRecord(record, connection);
-            modifiedCount += 1;
+        const operators = Object.keys(update || {}).filter((key) => key.startsWith('$'));
+        const updateOperators = operators.length ? update : { $set: update || {} };
+        const assignments = [];
+        const updateValues = [];
+        for (const [operator, values] of Object.entries(updateOperators)) {
+          if (operator === '$set') {
+            for (const [field, value] of Object.entries(values)) {
+              assignments.push(`\`${columnForField(name, field)}\` = ?`);
+              updateValues.push(asDbValue(value) ?? null);
+            }
+          } else if (operator === '$unset') {
+            for (const field of Object.keys(values)) {
+              assignments.push(`\`${columnForField(name, field)}\` = NULL`);
+            }
+          } else if (operator === '$inc') {
+            for (const [field, value] of Object.entries(values)) {
+              const increment = Number(value);
+              if (!Number.isFinite(increment)) {
+                throw new TypeError(`Invalid increment value for ${field}`);
+              }
+              const column = `\`${columnForField(name, field)}\``;
+              assignments.push(`${column} = COALESCE(${column}, 0) + ?`);
+              updateValues.push(increment);
+            }
+          } else if (operator !== '$setOnInsert') {
+            throw new TypeError(`Unsupported updateMany operator: ${operator}`);
           }
         }
+        if (!assignments.length) {
+          if (ownConnection) await connection.commit();
+          return { acknowledged: true, matchedCount: 0, modifiedCount: 0 };
+        }
+        const columns = await getTableColumns(connection, table);
+        if (columns.has('updated_at') && !assignments.some((assignment) => assignment.startsWith('`updated_at` ='))) {
+          assignments.push('`updated_at` = ?');
+          updateValues.push(new Date());
+        }
+        const filter = compileSqlFilter(name, query);
+        const [result] = await connection.query(
+          `UPDATE \`${table}\` SET ${assignments.join(', ')} WHERE ${filter.where}`,
+          [...updateValues, ...filter.values]
+        );
+        const modifiedCount = result.affectedRows || 0;
         if (ownConnection) await connection.commit();
         return { acknowledged: true, matchedCount: modifiedCount, modifiedCount };
       } catch (error) {
@@ -1433,8 +1563,8 @@ const createModel = (name, options = {}) => {
         for (const operation of operations) {
           if (operation.updateOne) {
             const { filter, update, upsert } = operation.updateOne;
-            const rows = await rowsFrom(connection, true);
-            let record = rows.find((doc) => matches(doc, filter));
+            const rows = await rowsFrom(connection, true, { filter, limit: 1 });
+            let record = rows[0] || null;
             if (!record && upsert) {
               record = {};
               for (const [key, value] of Object.entries(filter)) {

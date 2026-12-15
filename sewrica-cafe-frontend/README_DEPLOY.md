@@ -12,5 +12,5 @@ Required GitHub Secrets for automatic deploy:
 If you prefer Vercel integration (no Actions needed):
 
 1. Connect the `sewrica-cafe-frontend` repository in Vercel.
-2. Set environment variables (if any) in Vercel Dashboard.
+2. Set `VITE_API_URL` and `VITE_STRIPE_PUBLISHABLE_KEY` in the Vercel Dashboard. Use the Stripe **publishable** key (`pk_...`), never the secret key. Vite embeds these values at build time, so redeploy after changing them.
 3. Vercel will deploy on every push to `main`.

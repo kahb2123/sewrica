@@ -1222,7 +1222,7 @@ const getOrderDateKey = (date) => {
 const generateDailyOrderNumber = async (date) => {
   const orderDateKey = getOrderDateKey(date);
   const counterId = `dailyOrderNumber:${orderDateKey}`;
-  let counterExists = await Counter.exists({ _id: counterId });
+  const counterExists = await Counter.exists({ _id: counterId });
 
   if (!counterExists) {
     const localDayStart = new Date(

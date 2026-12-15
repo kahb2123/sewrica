@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import React, { createContext, useContext, useState } from 'react';
-import { loadStripe } from '@stripe/stripe-js';
 import { Elements } from '@stripe/react-stripe-js';
+import { stripePromise } from '../services/stripe';
 
 // Create context
 const StripeContext = createContext();
@@ -16,7 +16,6 @@ export const useStripe = () => {
 };
 
 export const StripeProvider = ({ children }) => {
-  const [stripePromise] = useState(() => loadStripe(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY));
   const [paymentIntent, setPaymentIntent] = useState(null);
   const [processing, setProcessing] = useState(false);
   const [paymentError, setPaymentError] = useState(null);

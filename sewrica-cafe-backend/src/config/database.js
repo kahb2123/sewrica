@@ -283,6 +283,7 @@ const tableStatements = [
     INDEX idx_orders_status (status),
     INDEX idx_orders_payment_status (payment_status),
     INDEX idx_orders_created_at (created_at),
+    INDEX idx_orders_waiter_completed_at (waiter_completed_at),
     CONSTRAINT fk_orders_customer FOREIGN KEY (customer_id) REFERENCES users (id) ON DELETE SET NULL,
     CONSTRAINT fk_orders_created_by FOREIGN KEY (created_by) REFERENCES users (id) ON DELETE SET NULL,
     CONSTRAINT fk_orders_processed_by FOREIGN KEY (processed_by) REFERENCES users (id) ON DELETE SET NULL,

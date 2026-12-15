@@ -31,6 +31,7 @@ DELIMITER ;
 CALL add_sewrica_performance_index_if_missing('orders', 'created_at', 'idx_perf_orders_created_at');
 CALL add_sewrica_performance_index_if_missing('orders', 'status', 'idx_perf_orders_status');
 CALL add_sewrica_performance_index_if_missing('orders', 'payment_status', 'idx_perf_orders_payment_status');
+CALL add_sewrica_performance_index_if_missing('orders', 'waiter_completed_at', 'idx_perf_orders_waiter_completed_at');
 CALL add_sewrica_performance_index_if_missing('order_items', 'order_id', 'idx_perf_order_items_order');
 CALL add_sewrica_performance_index_if_missing('order_items', 'menu_item_id', 'idx_perf_order_items_menu_item');
 CALL add_sewrica_performance_index_if_missing('financial_transactions', 'created_at', 'idx_perf_financial_created_at');

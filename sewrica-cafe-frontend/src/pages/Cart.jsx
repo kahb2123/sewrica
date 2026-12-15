@@ -13,6 +13,7 @@ import { MdDeliveryDining, MdRestaurantMenu } from 'react-icons/md';
 import { RiTakeawayLine } from 'react-icons/ri';
 import { toast } from 'react-toastify';
 import { orderService, UPLOADS_URL } from '../services/api';
+import { stripeConfigured } from '../services/stripe';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/useLanguage';
 import { useCartCount } from '../hooks/useCartCount';
@@ -188,7 +189,9 @@ const Cart = () => {
     
     // Validate card payment
     if (customerInfo.paymentMethod === 'card') {
-      if (!stripe || !elements) {
+      if (!stripeConfigured) {
+        errors.card = t('Card payments are currently unavailable. Please choose another payment method.');
+      } else if (!stripe || !elements) {
         errors.card = t('Payment system not initialized. Please refresh the page.');
       } else {
         const cardElement = elements.getElement(CardElement);
