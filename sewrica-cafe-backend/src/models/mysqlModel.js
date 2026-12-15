@@ -903,8 +903,12 @@ const createModel = (name, options = {}) => {
     }
   };
 
-  const rowsFrom = async (connection, lock = false) => {
+  const rowsFrom = async (connection, lock = false, optionsArg = {}) => {
     const columnTypes = await getTableColumns(connection, table);
+    const recentLimit = optionsArg.recentLimit;
+    const orderByAndLimit = Number.isInteger(recentLimit)
+      ? ' ORDER BY created_at DESC LIMIT ?'
+      : '';
     if (name === 'Ingredient' && lock) {
       await connection.query('SELECT id FROM ingredients FOR UPDATE');
     }
@@ -916,7 +920,10 @@ const createModel = (name, options = {}) => {
          LEFT JOIN units_of_measure unit ON unit.id = i.unit_id
          LEFT JOIN suppliers supplier ON supplier.id = i.supplier_id`
       : `SELECT * FROM \`${table}\`${lock ? ' FOR UPDATE' : ''}`;
-    const [rows] = await connection.query(selectSql);
+    const orderedSelectSql = name === 'Ingredient'
+      ? selectSql
+      : `SELECT * FROM \`${table}\`${orderByAndLimit}${lock ? ' FOR UPDATE' : ''}`;
+    const [rows] = await connection.query(orderedSelectSql, Number.isInteger(recentLimit) ? [recentLimit] : []);
     const documents = rows.map((row) => mapRow(name, row, columnTypes));
     if (name === 'Ingredient') {
       documents.forEach((doc, index) => {
@@ -1290,10 +1297,14 @@ const createModel = (name, options = {}) => {
       const userSelection = Array.isArray(selection) ? selection.join(' ') : selection;
       return reviveDocument(project(doc, [...defaultHidden, userSelection].filter(Boolean).join(' ')));
     }
-    static async _all(connection) {
+    static async _all(connection, optionsArg = {}) {
       const own = connection || await database.getConnection();
-      try { return await rowsFrom(own); }
+      try { return await rowsFrom(own, false, optionsArg); }
       finally { if (!connection) own.release(); }
+    }
+    static findRecent(limit = 10) {
+      const recentLimit = Math.min(100, Math.max(1, Math.trunc(Number(limit) || 10)));
+      return new Query((connection) => Model._all(connection, { recentLimit }));
     }
     static find(query = {}, projection) {
       const q = new Query(async (connection) => (await Model._all(connection)).filter((doc) => matches(doc, query)));

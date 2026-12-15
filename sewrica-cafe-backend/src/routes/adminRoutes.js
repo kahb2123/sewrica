@@ -10,6 +10,7 @@ const { requirePagePermission } = require('../middleware/roleMiddleware');
 const bcrypt = require('bcryptjs');
 const { isValidObjectId } = require('../utils/ids');
 const { getUnifiedReport, buildCsv, buildPdf } = require('../services/reportService');
+const database = require('../config/database');
 const {
   referenceIdExpression,
   referenceIdClauses
@@ -530,15 +531,6 @@ router.post('/orders/:orderId/assign-waiter', async (req, res) => {
 // @route   GET /api/admin/stats
 router.get('/stats', async (req, res) => {
   try {
-    const totalOrders = await Order.countDocuments();
-    const totalRevenueResult = await Order.aggregate([
-      { $match: { status: 'delivered' } },
-      { $group: { _id: null, total: { $sum: '$totalAmount' } } }
-    ]);
-    const pendingOrders = await Order.countDocuments({ status: 'pending' });
-    const totalMenuItems = await MenuItem.countDocuments();
-    const totalUsers = await User.countDocuments();
-
     const businessTimeZone = 'Africa/Addis_Ababa';
     const dateParts = Object.fromEntries(
       new Intl.DateTimeFormat('en-US', {
@@ -557,87 +549,72 @@ router.get('/stats', async (req, res) => {
     const today = businessDayStart;
     const tomorrow = new Date(today.getTime() + dayInMilliseconds);
     const sevenDaysAgo = new Date(today.getTime() - (6 * dayInMilliseconds));
-    
-    const todayOrders = await Order.countDocuments({
-      createdAt: { $gte: today, $lt: tomorrow }
-    });
-    
-    const todayRevenueResult = await Order.aggregate([
-      { 
-        $match: { 
-          status: 'delivered',
-          createdAt: { $gte: today, $lt: tomorrow }
-        } 
-      },
-      { $group: { _id: null, total: { $sum: '$totalAmount' } } }
-    ]);
-    const [dailyTrendResults, orderStatusResults, topMenuItems] = await Promise.all([
-      Order.aggregate([
-        { $match: { createdAt: { $gte: sevenDaysAgo, $lt: tomorrow } } },
-        {
-          $group: {
-            _id: {
-              $dateToString: {
-                format: '%Y-%m-%d',
-                date: '$createdAt',
-                timezone: businessTimeZone
-              }
-            },
-            orders: { $sum: 1 },
-            deliveredRevenue: {
-              $sum: {
-                $cond: [
-                  { $eq: ['$status', 'delivered'] },
-                  { $ifNull: ['$totalAmount', 0] },
-                  0
-                ]
-              }
-            }
-          }
-        },
-        { $sort: { _id: 1 } }
-      ]),
-      Order.aggregate([
-        {
-          $group: {
-            _id: { $ifNull: ['$status', 'unknown'] },
-            count: { $sum: 1 }
-          }
-        },
-        { $sort: { _id: 1 } }
-      ]),
-      Order.aggregate([
-        { $match: { status: 'delivered' } },
-        { $unwind: '$items' },
-        {
-          $group: {
-            _id: { $ifNull: ['$items.menuItem', '$items.name'] },
-            name: { $first: { $ifNull: ['$items.name', 'Menu item'] } },
-            unitsSold: { $sum: { $ifNull: ['$items.quantity', 0] } },
-            revenue: {
-              $sum: {
-                $multiply: [
-                  { $ifNull: ['$items.price', 0] },
-                  { $ifNull: ['$items.quantity', 0] }
-                ]
-              }
-            }
-          }
-        },
-        { $sort: { revenue: -1, unitsSold: -1 } },
-        { $limit: 6 },
-        {
-          $project: {
-            _id: 0,
-            name: 1,
-            unitsSold: 1,
-            revenue: { $round: ['$revenue', 2] }
-          }
-        }
-      ])
-    ]);
+    const [statsRows] = await database.pool.query(`
+      WITH summary AS (
+        SELECT
+          COUNT(*) AS total_orders,
+          COALESCE(SUM(CASE WHEN status = 'delivered' THEN total_amount ELSE 0 END), 0) AS total_revenue,
+          COALESCE(SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END), 0) AS pending_orders,
+          COALESCE(SUM(CASE WHEN created_at >= ? AND created_at < ? THEN 1 ELSE 0 END), 0) AS today_orders,
+          COALESCE(SUM(CASE
+            WHEN status = 'delivered' AND created_at >= ? AND created_at < ? THEN total_amount
+            ELSE 0
+          END), 0) AS today_revenue,
+          (SELECT COUNT(*) FROM menu_items) AS total_menu_items,
+          (SELECT COUNT(*) FROM users) AS total_users
+        FROM orders
+      ),
+      status_counts AS (
+        SELECT COALESCE(status, 'unknown') AS status, COUNT(*) AS order_count
+        FROM orders
+        GROUP BY COALESCE(status, 'unknown')
+      ),
+      daily_counts AS (
+        SELECT
+          DATE(DATE_ADD(created_at, INTERVAL 3 HOUR)) AS business_date,
+          COUNT(*) AS order_count,
+          COALESCE(SUM(CASE WHEN status = 'delivered' THEN total_amount ELSE 0 END), 0) AS delivered_revenue
+        FROM orders
+        WHERE created_at >= ? AND created_at < ?
+        GROUP BY DATE(DATE_ADD(created_at, INTERVAL 3 HOUR))
+      ),
+      top_items AS (
+        SELECT
+          MIN(COALESCE(order_item.name, 'Menu item')) AS name,
+          SUM(COALESCE(order_item.quantity, 0)) AS units_sold,
+          ROUND(SUM(COALESCE(order_item.price, 0) * COALESCE(order_item.quantity, 0)), 2) AS revenue
+        FROM orders AS cafe_order
+        INNER JOIN order_items AS order_item ON order_item.order_id = cafe_order.id
+        WHERE cafe_order.status = 'delivered'
+        GROUP BY COALESCE(CAST(order_item.menu_item_id AS CHAR), order_item.name)
+        ORDER BY revenue DESC, units_sold DESC
+        LIMIT 6
+      )
+      SELECT
+        'summary' AS section, NULL AS label,
+        total_orders AS metric1, total_revenue AS metric2, pending_orders AS metric3,
+        today_orders AS metric4, today_revenue AS metric5,
+        total_menu_items AS metric6, total_users AS metric7
+      FROM summary
+      UNION ALL
+      SELECT 'status', CAST(status AS CHAR), order_count, NULL, NULL, NULL, NULL, NULL, NULL
+      FROM status_counts
+      UNION ALL
+      SELECT 'daily', DATE_FORMAT(business_date, '%Y-%m-%d'),
+        order_count, delivered_revenue, NULL, NULL, NULL, NULL, NULL
+      FROM daily_counts
+      UNION ALL
+      SELECT 'top-item', name, units_sold, revenue, NULL, NULL, NULL, NULL, NULL
+      FROM top_items
+    `, [today, tomorrow, today, tomorrow, sevenDaysAgo, tomorrow]);
 
-    const dailyTrendByDate = new Map(dailyTrendResults.map(row => [row._id, row]));
+    const summary = statsRows.find((row) => row.section === 'summary');
+    const dailyTrendByDate = new Map(statsRows
+      .filter((row) => row.section === 'daily')
+      .map((row) => [row.label, {
+        orders: Number(row.metric1) || 0,
+        deliveredRevenue: Number(row.metric2) || 0
+      }]));
     const dailyTrends = Array.from({ length: 7 }, (_, index) => {
       const date = new Date(sevenDaysAgo.getTime() + (index * dayInMilliseconds));
       const dateKey = new Intl.DateTimeFormat('en-CA', {
@@ -649,24 +626,33 @@ router.get('/stats', async (req, res) => {
       const dayData = dailyTrendByDate.get(dateKey);
       return {
         date: dateKey,
-        orders: dayData?.orders || 0,
-        deliveredRevenue: dayData?.deliveredRevenue || 0
+        orders: dayData ? dayData.orders : 0,
+        deliveredRevenue: dayData ? dayData.deliveredRevenue : 0
       };
     });
+    const orderStatusBreakdown = statsRows
+      .filter((row) => row.section === 'status')
+      .map((row) => ({ status: row.label, count: Number(row.metric1) || 0 }));
+    orderStatusBreakdown.sort((a, b) => a.status.localeCompare(b.status));
+    const topMenuItems = statsRows
+      .filter((row) => row.section === 'top-item')
+      .map((row) => ({
+        name: row.label,
+        unitsSold: Number(row.metric1) || 0,
+        revenue: Number(row.metric2) || 0
+      }));
+    topMenuItems.sort((a, b) => b.revenue - a.revenue || b.unitsSold - a.unitsSold);
 
     res.json({
-      totalOrders,
-      totalRevenue: totalRevenueResult[0]?.total || 0,
-      pendingOrders,
-      totalMenuItems,
-      totalUsers,
-      todayOrders,
-      todayRevenue: todayRevenueResult[0]?.total || 0,
+      totalOrders: Number(summary.metric1) || 0,
+      totalRevenue: Number(summary.metric2) || 0,
+      pendingOrders: Number(summary.metric3) || 0,
+      totalMenuItems: Number(summary.metric6) || 0,
+      totalUsers: Number(summary.metric7) || 0,
+      todayOrders: Number(summary.metric4) || 0,
+      todayRevenue: Number(summary.metric5) || 0,
       dailyTrends,
-      orderStatusBreakdown: orderStatusResults.map(row => ({
-        status: row._id,
-        count: row.count
-      })),
+      orderStatusBreakdown,
       topMenuItems
     });
   } catch (error) {
@@ -679,9 +665,7 @@ router.get('/stats', async (req, res) => {
 // @route   GET /api/admin/recent-orders
 router.get('/recent-orders', async (req, res) => {
   try {
-    const recentOrders = await Order.find()
-      .sort({ createdAt: -1 })
-      .limit(10)
+    const recentOrders = await Order.findRecent(10)
       .populate('customer', 'name email')
       .lean();
     

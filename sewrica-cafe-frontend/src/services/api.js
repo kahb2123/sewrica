@@ -64,6 +64,9 @@ api.interceptors.response.use(
   }
 );
 
+let permissionsRequest = null;
+let permissionsRequestToken = null;
+
 // ========== AUTH SERVICES ==========
 export const authService = {
   register: async (userData) => {
@@ -196,85 +199,101 @@ export const authService = {
   },
 
   getPermissions: async () => {
-    try {
-      const response = await api.get('/auth/permissions');
-      const data = response.data;
+    const token = sessionStorage.getItem('token') || '';
+    if (permissionsRequest && permissionsRequestToken === token) {
+      return permissionsRequest;
+    }
 
-      if (data && data.success !== false) {
-        const permissions = data.permissions || [];
-        const role = data.user?.role || authService.getCurrentUser()?.role || 'customer';
-        const roleHierarchy = data.roleHierarchy || {};
+    const request = (async () => {
+      try {
+        const response = await api.get('/auth/permissions');
+        const data = response.data;
 
-        const hasPermission = (permission) => permissions.includes(permission);
-        const hasRole = (...roles) => roles.includes(role);
+        if (data && data.success !== false) {
+          const permissions = data.permissions || [];
+          const role = data.user?.role || authService.getCurrentUser()?.role || 'customer';
+          const roleHierarchy = data.roleHierarchy || {};
 
-        const hasRoleOrHigher = (minRole) => {
-          const roleLevels = {
-            customer: 0,
-            supply_chain: 1,
-            cashier: 2,
-            waiter: 2,
-            delivery: 3,
-            cook: 4,
-            chef: 4,
-            admin: 5,
+          const hasPermission = (permission) => permissions.includes(permission);
+          const hasRole = (...roles) => roles.includes(role);
+
+          const hasRoleOrHigher = (minRole) => {
+            const roleLevels = {
+              customer: 0,
+              supply_chain: 1,
+              cashier: 2,
+              waiter: 2,
+              delivery: 3,
+              cook: 4,
+              chef: 4,
+              admin: 5,
+            };
+            const userLevel = roleLevels[role] ?? -1;
+            const minLevel = roleLevels[minRole] ?? -1;
+            return userLevel >= minLevel;
           };
-          const userLevel = roleLevels[role] ?? -1;
-          const minLevel = roleLevels[minRole] ?? -1;
-          return userLevel >= minLevel;
-        };
 
-        const PERMISSIONS = data.PERMISSIONS || {
-          ORDERS_VIEW: 'orders:view',
-          ORDERS_CREATE: 'orders:create',
-          ORDERS_ALL: 'orders:all',
-          ORDERS_ASSIGN_CHEF: 'orders:assign_chef',
-          ORDERS_ASSIGN_DELIVERY: 'orders:assign_delivery',
-          ORDERS_UPDATE_STATUS: 'orders:update_status',
-          ORDERS_ACCEPT: 'orders:accept',
-          ORDERS_REJECT: 'orders:reject',
-          ORDERS_START_COOKING: 'orders:start_cooking',
-          ORDERS_COMPLETE_COOKING: 'orders:complete_cooking',
-          ORDERS_START_DELIVERY: 'orders:start_delivery',
-          ORDERS_COMPLETE_DELIVERY: 'orders:complete_delivery',
-          ORDERS_VIEW_ASSIGNED: 'orders:view_assigned',
-          STAFF_VIEW: 'staff:view',
-          STAFF_CREATE: 'staff:create',
-          STAFF_UPDATE: 'staff:update',
-          STAFF_DELETE: 'staff:delete',
-  MENU_MANAGE: 'menu:manage',
-  INGREDIENTS_MANAGE: 'ingredients:manage',
-  EXPENSES_MANAGE: 'expenses:manage',
+          const PERMISSIONS = data.PERMISSIONS || {
+            ORDERS_VIEW: 'orders:view',
+            ORDERS_CREATE: 'orders:create',
+            ORDERS_ALL: 'orders:all',
+            ORDERS_ASSIGN_CHEF: 'orders:assign_chef',
+            ORDERS_ASSIGN_DELIVERY: 'orders:assign_delivery',
+            ORDERS_UPDATE_STATUS: 'orders:update_status',
+            ORDERS_ACCEPT: 'orders:accept',
+            ORDERS_REJECT: 'orders:reject',
+            ORDERS_START_COOKING: 'orders:start_cooking',
+            ORDERS_COMPLETE_COOKING: 'orders:complete_cooking',
+            ORDERS_START_DELIVERY: 'orders:start_delivery',
+            ORDERS_COMPLETE_DELIVERY: 'orders:complete_delivery',
+            ORDERS_VIEW_ASSIGNED: 'orders:view_assigned',
+            STAFF_VIEW: 'staff:view',
+            STAFF_CREATE: 'staff:create',
+            STAFF_UPDATE: 'staff:update',
+            STAFF_DELETE: 'staff:delete',
+            MENU_MANAGE: 'menu:manage',
+            INGREDIENTS_MANAGE: 'ingredients:manage',
+            EXPENSES_MANAGE: 'expenses:manage',
+            MATERIALS_MANAGE: 'materials:manage',
+            MATERIALS_REQUEST: 'materials:request',
+            MATERIALS_VIEW_ALL: 'materials:view_all',
+            REPORTS_VIEW: 'reports:view',
+            REPORTS_EXPORT: 'reports:export',
+            PAYMENTS_PROCESS: 'payments:process',
+            PAYMENTS_VIEW: 'payments:view',
+          };
 
-  MATERIALS_MANAGE: 'materials:manage',
-  MATERIALS_REQUEST: 'materials:request',
-  MATERIALS_VIEW_ALL: 'materials:view_all',
+          return {
+            success: true,
+            user: { role },
+            role,
+            permissions,
+            pageAccess: data.pageAccess || {},
+            roleHierarchy,
+            PERMISSIONS,
+            hasPermission,
+            hasRole,
+            hasRoleOrHigher,
+            can: hasPermission,
+            canAccess: (requiredRole) => hasRoleOrHigher(requiredRole),
+          };
+        }
 
-  REPORTS_VIEW: 'reports:view',
-          REPORTS_EXPORT: 'reports:export',
-          PAYMENTS_PROCESS: 'payments:process',
-          PAYMENTS_VIEW: 'payments:view',
-        };
-
-        return {
-          success: true,
-          user: { role },
-          role,
-          permissions,
-          pageAccess: data.pageAccess || {},
-          roleHierarchy,
-          PERMISSIONS,
-          hasPermission,
-          hasRole,
-          hasRoleOrHigher,
-          can: hasPermission,
-          canAccess: (requiredRole) => hasRoleOrHigher(requiredRole),
-        };
+        return data;
+      } catch (error) {
+        throw error.response?.data || { message: 'Failed to get permissions' };
       }
+    })();
 
-      return data;
-    } catch (error) {
-      throw error.response?.data || { message: 'Failed to get permissions' };
+    permissionsRequest = request;
+    permissionsRequestToken = token;
+    try {
+      return await request;
+    } finally {
+      if (permissionsRequest === request) {
+        permissionsRequest = null;
+        permissionsRequestToken = null;
+      }
     }
   },
 

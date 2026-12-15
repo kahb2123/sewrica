@@ -657,6 +657,7 @@ const tableStatements = [
     updated_at DATETIME(3) NULL,
     PRIMARY KEY (id),
     INDEX idx_financial_transactions_date_type (date, type),
+    INDEX idx_financial_transactions_created_at (created_at),
     CONSTRAINT fk_financial_transactions_recorded_by FOREIGN KEY (recorded_by) REFERENCES users (id) ON DELETE SET NULL,
     CONSTRAINT fk_financial_transactions_created_by FOREIGN KEY (created_by) REFERENCES users (id) ON DELETE SET NULL,
     CONSTRAINT fk_financial_transactions_reversal FOREIGN KEY (reversal_of) REFERENCES financial_transactions (id) ON DELETE SET NULL
