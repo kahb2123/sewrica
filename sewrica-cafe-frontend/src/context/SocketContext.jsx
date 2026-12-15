@@ -6,9 +6,8 @@ import { toast } from 'react-toastify';
 
 const SocketContext = createContext();
 const API_URL = import.meta.env.VITE_API_URL?.trim().replace(/\/+$/, '');
-const USE_PASSENGER_SOCKET_PATH = import.meta.env.PROD || API_URL?.endsWith('/api');
 const getSocketUrl = () => {
-  if (USE_PASSENGER_SOCKET_PATH) {
+  if (import.meta.env.PROD) {
     return 'https://sewrica.com';
   }
 
@@ -26,7 +25,7 @@ const getSocketUrl = () => {
     : 'http://localhost:5000';
 };
 const SOCKET_URL = getSocketUrl();
-const SOCKET_PATH = USE_PASSENGER_SOCKET_PATH ? '/api/socket.io' : '/socket.io';
+const SOCKET_PATH = import.meta.env.VITE_SOCKET_PATH || '/api/socket.io';
 
 // The provider and its consumer hook intentionally share this context module.
 // eslint-disable-next-line react-refresh/only-export-components
@@ -60,7 +59,7 @@ export const SocketProvider = ({ children }) => {
     const newSocket = io(SOCKET_URL, {
       withCredentials: true,
       path: SOCKET_PATH,
-      transports: USE_PASSENGER_SOCKET_PATH ? ['polling'] : ['websocket', 'polling'],
+      transports: import.meta.env.PROD ? ['polling'] : ['websocket', 'polling'],
       reconnection: true,
       reconnectionAttempts: 10,
       reconnectionDelay: 1000,
