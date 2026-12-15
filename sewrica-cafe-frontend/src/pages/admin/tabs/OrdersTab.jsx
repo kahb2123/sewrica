@@ -1,9 +1,10 @@
 // src/pages/admin/tabs/OrdersTab.jsx
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
 import { adminService, orderService } from '../../../services/api';
 import { staffService } from '../../../services/api';
+import { useSocket } from '../../../context/SocketContext';
 import { toast } from 'react-toastify';
 import RejectOrderModal from '../components/modals/RejectOrderModal';
 import CashPaymentModal from '../components/modals/CashPaymentModal';
@@ -45,10 +46,17 @@ const CancellationNote = ({ order }) => {
 
 const OrdersTab = () => {
   const { user, isAuthenticated } = useAuth();
+  const { onNewOrder } = useSocket();
   const navigate = useNavigate();
   const [orders, setOrders] = useState([]);
   const [filter, setFilter] = useState('all');
+  const [period, setPeriod] = useState('daily');
+  const [activePeriod, setActivePeriod] = useState('daily');
+  const [customStartDate, setCustomStartDate] = useState('');
+  const [customEndDate, setCustomEndDate] = useState('');
+  const [appliedCustomRange, setAppliedCustomRange] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [cashAmount, setCashAmount] = useState('');
@@ -69,9 +77,7 @@ const OrdersTab = () => {
   const [selectedWaiterId, setSelectedWaiterId] = useState('');
   const [assignmentNotes, setAssignmentNotes] = useState('');
   const [searchText, setSearchText] = useState('');
-  const [searchStartDate, setSearchStartDate] = useState('');
-  const [searchEndDate, setSearchEndDate] = useState('');
-  const [appliedSearch, setAppliedSearch] = useState({ query: '', startDate: '', endDate: '' });
+  const [appliedSearch, setAppliedSearch] = useState('');
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -84,20 +90,17 @@ const OrdersTab = () => {
       navigate('/');
       return;
     }
-    
-    fetchOrders();
-    fetchAvailableStaff();
-  }, [filter, user, isAuthenticated, navigate]);
+  }, [user, isAuthenticated, navigate]);
 
-  const fetchOrders = async () => {
+  const fetchOrders = useCallback(async () => {
     try {
-      setLoading(true);
-      console.log('📦 Fetching orders with filter:', filter);
+      setRefreshing(true);
+      const response = await adminService.getAllOrders({
+        status: filter,
+        period: activePeriod,
+        ...(activePeriod === 'custom' && appliedCustomRange ? appliedCustomRange : {})
+      });
       
-      const response = await adminService.getAllOrders(filter);
-      console.log('📦 Orders response:', response);
-      
-      // Handle different response formats
       let ordersData = [];
       if (Array.isArray(response)) {
         ordersData = response;
@@ -107,9 +110,7 @@ const OrdersTab = () => {
         ordersData = response.data;
       }
       
-      console.log('📦 Setting orders:', ordersData.length);
       setOrders(ordersData);
-      
     } catch (error) {
       console.error('Error fetching orders:', error);
       
@@ -125,10 +126,11 @@ const OrdersTab = () => {
       }
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  };
+  }, [activePeriod, appliedCustomRange, filter, navigate]);
 
-  const fetchAvailableStaff = async () => {
+  const fetchAvailableStaff = useCallback(async () => {
     try {
       const [chefs, delivery, waiters] = await Promise.all([
         staffService.getStaffByRole('cook'),
@@ -153,7 +155,41 @@ const OrdersTab = () => {
         { _id: 'del3', name: 'Kebede Alemu' }
       ]);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    if (isAuthenticated && user?.role === 'admin') fetchOrders();
+  }, [fetchOrders, isAuthenticated, user]);
+
+  useEffect(() => {
+    if (isAuthenticated && user?.role === 'admin') fetchAvailableStaff();
+  }, [fetchAvailableStaff, isAuthenticated, user]);
+
+  useEffect(() => {
+    const unsubscribe = onNewOrder((newOrder) => {
+      if (activePeriod !== 'daily'
+        || getCafeDateKey(newOrder.createdAt) !== getCafeDateKey(new Date())) return;
+
+      const orderId = newOrder.orderId || newOrder._id;
+      if (orderId && (filter === 'all' || filter === 'pending')) {
+        setOrders((currentOrders) => {
+          const existingOrder = currentOrders.find((order) => String(order._id) === String(orderId));
+          const latestOrder = {
+            ...existingOrder,
+            ...newOrder,
+            _id: orderId,
+            orderNumber: newOrder.orderNumber || existingOrder?.orderNumber,
+            status: existingOrder?.status || 'pending',
+            items: existingOrder?.items || []
+          };
+          return [latestOrder, ...currentOrders.filter((order) => String(order._id) !== String(orderId))];
+        });
+      }
+
+      fetchOrders();
+    });
+    return unsubscribe;
+  }, [activePeriod, fetchOrders, filter, onNewOrder]);
 
   const handleRejectOrder = async () => {
     if (!selectedOrder) return;
@@ -380,26 +416,38 @@ const OrdersTab = () => {
 
   const handleSearch = (event) => {
     event.preventDefault();
-    if (searchStartDate && searchEndDate && searchStartDate > searchEndDate) {
-      toast.error('Start date must be on or before end date');
-      return;
-    }
-    setAppliedSearch({
-      query: searchText.trim().toLowerCase(),
-      startDate: searchStartDate,
-      endDate: searchEndDate
-    });
+    setAppliedSearch(searchText.trim().toLowerCase());
   };
 
   const clearSearch = () => {
     setSearchText('');
-    setSearchStartDate('');
-    setSearchEndDate('');
-    setAppliedSearch({ query: '', startDate: '', endDate: '' });
+    setAppliedSearch('');
+  };
+
+  const selectPeriod = (selectedPeriod) => {
+    setPeriod(selectedPeriod);
+    if (selectedPeriod !== 'custom') {
+      setActivePeriod(selectedPeriod);
+      setAppliedCustomRange(null);
+    }
+  };
+
+  const applyCustomRange = (event) => {
+    event.preventDefault();
+    if (!customStartDate || !customEndDate) {
+      toast.error('Select both a start date and an end date');
+      return;
+    }
+    if (customStartDate > customEndDate) {
+      toast.error('Start date must be on or before end date');
+      return;
+    }
+    setAppliedCustomRange({ startDate: customStartDate, endDate: customEndDate });
+    setActivePeriod('custom');
   };
 
   const filteredOrders = orders.filter((order) => {
-    if (appliedSearch.query) {
+    if (appliedSearch) {
       const itemNames = (order.items || []).flatMap((item) => [
         item.name,
         typeof item.menuItem === 'object' ? item.menuItem?.name : item.menuItem
@@ -413,21 +461,17 @@ const OrdersTab = () => {
         ...itemNames
       ];
       const matchesQuery = searchableValues.some((value) =>
-        String(value || '').toLowerCase().includes(appliedSearch.query)
+        String(value || '').toLowerCase().includes(appliedSearch)
       );
       if (!matchesQuery) return false;
     }
-
-    const orderDate = getCafeDateKey(order.createdAt);
-    if (appliedSearch.startDate && (!orderDate || orderDate < appliedSearch.startDate)) return false;
-    if (appliedSearch.endDate && (!orderDate || orderDate > appliedSearch.endDate)) return false;
     return true;
   });
-  const hasActiveSearch = Boolean(appliedSearch.query || appliedSearch.startDate || appliedSearch.endDate);
+  const hasActiveSearch = Boolean(appliedSearch);
   const orderPagination = usePagination(
     filteredOrders,
     10,
-    `${filter}|${appliedSearch.query}|${appliedSearch.startDate}|${appliedSearch.endDate}`
+    `${filter}|${activePeriod}|${appliedCustomRange?.startDate || ''}|${appliedCustomRange?.endDate || ''}|${appliedSearch}`
   );
 
   if (loading) {
@@ -448,6 +492,60 @@ const OrdersTab = () => {
       <h1 className="page-title">Order Management</h1>
       
       <div className="filter-section">
+        <div className="orders-period-filter">
+          <div className="orders-period-controls" role="group" aria-label="Filter orders by date">
+            {[
+              { value: 'daily', label: 'Daily (Today)' },
+              { value: 'weekly', label: 'Weekly' },
+              { value: 'monthly', label: 'Monthly' },
+              { value: 'custom', label: 'Custom Range' },
+              { value: 'all', label: 'All' }
+            ].map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                className={period === option.value ? 'active' : ''}
+                aria-pressed={period === option.value}
+                onClick={() => selectPeriod(option.value)}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+          {period === 'custom' && (
+            <form className="orders-custom-range" onSubmit={applyCustomRange}>
+              <div className="order-search-field">
+                <label htmlFor="orders-period-start">Start Date</label>
+                <input
+                  id="orders-period-start"
+                  type="date"
+                  value={customStartDate}
+                  onChange={(event) => setCustomStartDate(event.target.value)}
+                  required
+                />
+              </div>
+              <div className="order-search-field">
+                <label htmlFor="orders-period-end">End Date</label>
+                <input
+                  id="orders-period-end"
+                  type="date"
+                  value={customEndDate}
+                  onChange={(event) => setCustomEndDate(event.target.value)}
+                  min={customStartDate || undefined}
+                  required
+                />
+              </div>
+              <button type="submit" className="orders-apply-range">Apply Filter</button>
+            </form>
+          )}
+          {refreshing && (
+            <span className="orders-refresh-indicator" role="status">
+              <span className="orders-refresh-spinner" aria-hidden="true" />
+              Updating orders…
+            </span>
+          )}
+        </div>
+
         <div className="filter-buttons">
           <button className={filter === 'all' ? 'active' : ''} onClick={() => setFilter('all')}>
             All Orders ({orders.length})
@@ -477,24 +575,6 @@ const OrdersTab = () => {
               value={searchText}
               onChange={(event) => setSearchText(event.target.value)}
               placeholder="Food name, customer name, or phone"
-            />
-          </div>
-          <div className="order-search-field">
-            <label htmlFor="order-search-start">From date</label>
-            <input
-              id="order-search-start"
-              type="date"
-              value={searchStartDate}
-              onChange={(event) => setSearchStartDate(event.target.value)}
-            />
-          </div>
-          <div className="order-search-field">
-            <label htmlFor="order-search-end">To date</label>
-            <input
-              id="order-search-end"
-              type="date"
-              value={searchEndDate}
-              onChange={(event) => setSearchEndDate(event.target.value)}
             />
           </div>
           <div className="order-search-actions">

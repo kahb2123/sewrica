@@ -1403,6 +1403,12 @@ const createModel = (name, options = {}) => {
       if (projection) q.select(projection);
       return q;
     }
+    static findSql(query = {}, projection) {
+      const q = new Query(async (connection) =>
+        (await Model._all(connection, { filter: query })).filter((doc) => matches(doc, query)));
+      if (projection) q.select(projection);
+      return q;
+    }
     static findOne(query = {}, projection) {
       const q = new Query(async (connection) => (await Model._all(connection)).find((doc) => matches(doc, query)) || null);
       if (projection) q.select(projection);

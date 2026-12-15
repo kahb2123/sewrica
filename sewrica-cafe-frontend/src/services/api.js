@@ -1261,10 +1261,17 @@ export const adminService = {
     }
   },
 
-  getAllOrders: async (status = 'all') => {
+  getAllOrders: async (filters = {}) => {
     try {
-      const url = status === 'all' ? '/admin/orders' : `/admin/orders?status=${status}`;
-      const response = await api.get(url);
+      const options = typeof filters === 'string'
+        ? { status: filters, period: 'all' }
+        : filters;
+      const params = new URLSearchParams();
+      params.set('period', options.period || 'daily');
+      if (options.status) params.set('status', options.status);
+      if (options.startDate) params.set('startDate', options.startDate);
+      if (options.endDate) params.set('endDate', options.endDate);
+      const response = await api.get(`/admin/orders?${params.toString()}`);
       return response.data;
     } catch (error) {
       console.error('Error fetching orders:', error);
@@ -1497,7 +1504,7 @@ const getOrderAccessConfig = (orderId) => {
 export const orderService = {
   // Compatibility wrapper for older kitchen bundles.
   getAllOrders: async (status = 'all') => {
-    const orders = await adminService.getAllOrders(status);
+    const orders = await adminService.getAllOrders({ status, period: 'all' });
     return { data: Array.isArray(orders) ? orders : orders.data || orders.orders || [] };
   },
 

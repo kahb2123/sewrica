@@ -17,6 +17,84 @@ const {
   referenceIdClauses
 } = require('../utils/orderReference');
 
+const CAFE_TIMEZONE = 'Africa/Addis_Ababa';
+const CAFE_UTC_OFFSET_MS = 3 * 60 * 60 * 1000;
+
+const getDateParts = (date) => {
+  const parts = new Intl.DateTimeFormat('en', {
+    timeZone: CAFE_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(date);
+  return Object.fromEntries(parts
+    .filter((part) => part.type !== 'literal')
+    .map((part) => [part.type, Number(part.value)]));
+};
+
+const parseDateOnly = (value) => {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (year < 1000
+    || date.getUTCFullYear() !== year
+    || date.getUTCMonth() !== month - 1
+    || date.getUTCDate() !== day) return null;
+  return { year, month, day };
+};
+
+const cafeDayStart = ({ year, month, day }) =>
+  new Date(Date.UTC(year, month - 1, day) - CAFE_UTC_OFFSET_MS);
+
+const getOrderDateRange = ({ period, startDate, endDate }, now = new Date()) => {
+  const hasStartDate = startDate !== undefined;
+  const hasEndDate = endDate !== undefined;
+  const selectedPeriod = String(period || (hasStartDate || hasEndDate ? 'custom' : 'daily')).toLowerCase();
+
+  if (!['daily', 'weekly', 'monthly', 'custom', 'all'].includes(selectedPeriod)) {
+    return { error: 'Invalid period. Use daily, weekly, monthly, custom, or all.' };
+  }
+  if (selectedPeriod === 'all') return { period: selectedPeriod };
+
+  if (selectedPeriod === 'custom') {
+    const startParts = parseDateOnly(startDate);
+    const endParts = parseDateOnly(endDate);
+    if (!startParts || !endParts) {
+      return { error: 'Custom period requires valid startDate and endDate values (YYYY-MM-DD).' };
+    }
+    const start = cafeDayStart(startParts);
+    const endExclusive = cafeDayStart({
+      ...endParts,
+      day: endParts.day + 1
+    });
+    if (start >= endExclusive) return { error: 'startDate must be on or before endDate.' };
+    return { period: selectedPeriod, start, endExclusive };
+  }
+
+  const today = getDateParts(now);
+  const endExclusive = cafeDayStart({ ...today, day: today.day + 1 });
+  if (selectedPeriod === 'daily') {
+    return { period: selectedPeriod, start: cafeDayStart(today), endExclusive };
+  }
+  if (selectedPeriod === 'weekly') {
+    const firstDay = new Date(Date.UTC(today.year, today.month - 1, today.day - 6));
+    return {
+      period: selectedPeriod,
+      start: cafeDayStart({
+        year: firstDay.getUTCFullYear(),
+        month: firstDay.getUTCMonth() + 1,
+        day: firstDay.getUTCDate()
+      }),
+      endExclusive
+    };
+  }
+
+  return {
+    period: selectedPeriod,
+    start: cafeDayStart({ ...today, day: 1 }),
+    endExclusive
+  };
+};
 
 // Protect admin routes; read-only reports are available to roles with report access.
 router.use(protect);
@@ -690,13 +768,21 @@ router.get('/recent-orders', async (req, res) => {
 router.get('/orders', async (req, res) => {
   try {
     const { status } = req.query;
-    let query = {};
+    const range = getOrderDateRange(req.query);
+    if (range.error) {
+      return res.status(400).json({ success: false, message: range.error });
+    }
+
+    const query = {};
     
     if (status && status !== 'all') {
       query.status = status;
     }
+    if (range.start && range.endExclusive) {
+      query.createdAt = { $gte: range.start, $lt: range.endExclusive };
+    }
     
-    const orders = await Order.find(query)
+    const orders = await Order.findSql(query)
       .sort({ createdAt: -1 })
       .populate('customer', 'name email phone')
       .populate('assignedChef', 'name email')
