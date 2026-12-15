@@ -14,6 +14,7 @@ import { RiRestaurantLine, RiTakeawayLine } from 'react-icons/ri';
 import { IoFastFoodOutline } from 'react-icons/io5';
 import { TbBread } from 'react-icons/tb';
 import { useLanguage } from '../context/useLanguage';
+import { resolveMediaUrl } from '../utils/resolveMediaUrl';
 import './Home.css';
 
 const Home = () => {
@@ -441,7 +442,7 @@ const Home = () => {
             <div
               key={index}
               className={`hero-slide ${index === currentSlide ? 'active' : ''}`}
-              style={{ backgroundImage: `linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.5)), url(${slide.image})` }}
+              style={{ backgroundImage: `linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.5)), url(${resolveMediaUrl(slide.image)})` }}
             >
               <div className="hero-content">
                 <h1 className="hero-title">{t(slide.title)}</h1>

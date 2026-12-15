@@ -1,6 +1,7 @@
 ﻿const User = require('../models/User');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const deleteLocalFile = require('../utils/deleteLocalFile');
 
 // Generate JWT Token
 const generateToken = (id) => {
@@ -141,17 +142,25 @@ const changeOwnPassword = async (req, res) => {
 
 const updateOwnProfileImage = async (req, res) => {
   try {
-    if (!req.file || !req.file.path) {
+    if (!req.file || !req.file.publicPath) {
       return res.status(400).json({ message: 'Please select a profile image' });
     }
 
     const user = await User.findById(req.user._id);
     if (!user) {
+      await deleteLocalFile(req.file.publicPath);
       return res.status(404).json({ message: 'User not found' });
     }
 
-    user.profileImageUrl = req.file.path;
-    await user.save();
+    const previousProfileImage = user.profileImageUrl;
+    user.profileImageUrl = req.file.publicPath;
+    try {
+      await user.save();
+    } catch (error) {
+      await deleteLocalFile(req.file.publicPath);
+      throw error;
+    }
+    await deleteLocalFile(previousProfileImage);
 
     return res.json({
       success: true,

@@ -1,93 +1,23 @@
 // src/routes/giveawayRoutes.js
 const express = require('express');
 const router = express.Router();
-const { protect } = require('../middleware/authMiddleware');
+const { protect, authorize } = require('../middleware/authMiddleware');
 const Giveaway = require('../models/Giveaway');
-const multer = require('multer');
-const path = require('path');
-const fs = require('fs');
-const { cloudinary, giveawayStorage } = require('../config/cloudinary');
+const { uploadGiveawayMedia } = require('../middleware/uploadMiddleware');
+const deleteLocalFile = require('../utils/deleteLocalFile');
 
-// Ensure uploads directory exists
-const uploadDir = path.join(__dirname, '../../uploads/giveaways');
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
-  console.log('📁 Created giveaway uploads directory:', uploadDir);
-}
-
-// More permissive file filter
-const fileFilter = (req, file, cb) => {
-  console.log('📸 File received:', file.originalname);
-  console.log('📸 MIME type:', file.mimetype);
-  
-  // Allow more image types
-  const allowedTypes = [
-    'image/jpeg', 
-    'image/jpg', 
-    'image/png', 
-    'image/gif', 
-    'image/webp',
-    'image/bmp',
-    'image/svg+xml'
-  ];
-  
-  // Check by mimetype
-  if (allowedTypes.includes(file.mimetype)) {
-    console.log('✅ Image accepted:', file.originalname);
-    return cb(null, true);
-  }
-  
-  // Also check by extension
-  const ext = path.extname(file.originalname).toLowerCase();
-  const allowedExts = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.svg'];
-  
-  if (allowedExts.includes(ext)) {
-    console.log('✅ Image accepted by extension:', file.originalname);
-    return cb(null, true);
-  }
-  
-  console.log('❌ File rejected:', file.originalname, 'MIME:', file.mimetype);
-  cb(new Error(`Only image files are allowed. Received: ${file.mimetype}`));
-};
-
-const upload = multer({ 
-  storage: giveawayStorage,
-  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit (increased)
-  fileFilter: fileFilter
-});
-
-const getImageUrl = (req, giveaway) => {
+const getImageUrl = (giveaway) => {
   if (!giveaway.image && !giveaway.imageUrl) return null;
-  if (giveaway.imageUrl) return giveaway.imageUrl;
-  if (giveaway.image && /^https?:\/\//i.test(giveaway.image)) return giveaway.image;
-
-  return `${req.protocol}://${req.get('host')}/uploads/giveaways/${giveaway.image}`;
+  const image = giveaway.imageUrl || giveaway.image;
+  if (/^https?:\/\//i.test(image)) return image;
+  if (image.startsWith('/uploads/')) return image;
+  if (image.startsWith('uploads/')) return `/${image}`;
+  return `/uploads/giveaways/${image}`;
 };
 
 const deleteStoredImage = async (giveaway) => {
-  if (giveaway.imagePublicId) {
-    await cloudinary.uploader.destroy(giveaway.imagePublicId, { resource_type: 'image' });
-    return;
-  }
-
-  if (giveaway.image && !/^https?:\/\//i.test(giveaway.image)) {
-    const imagePath = path.join(uploadDir, giveaway.image);
-    if (fs.existsSync(imagePath)) fs.unlinkSync(imagePath);
-  }
-};
-
-// Error handling middleware for multer
-const handleMulterError = (err, req, res, next) => {
-  if (err instanceof multer.MulterError) {
-    if (err.code === 'LIMIT_FILE_SIZE') {
-      return res.status(400).json({ message: 'File too large. Max size is 10MB.' });
-    }
-    return res.status(400).json({ message: err.message });
-  }
-  if (err) {
-    return res.status(400).json({ message: err.message });
-  }
-  next();
+  const imagePaths = [...new Set([giveaway.imageUrl, giveaway.image].filter(Boolean))];
+  await Promise.all(imagePaths.map(deleteLocalFile));
 };
 
 // Get current active giveaway
@@ -100,7 +30,7 @@ router.get('/active', async (req, res) => {
     }).sort({ createdAt: -1 });
     
     if (giveaway) {
-      giveaway._doc.imageUrl = getImageUrl(req, giveaway);
+      giveaway._doc.imageUrl = getImageUrl(giveaway);
     }
     
     res.json({
@@ -124,7 +54,7 @@ router.get('/admin/all', protect, async (req, res) => {
     
     const giveawaysWithUrls = giveaways.map(g => {
       const gObj = g.toObject();
-      gObj.imageUrl = getImageUrl(req, g);
+      gObj.imageUrl = getImageUrl(g);
       return gObj;
     });
     
@@ -139,7 +69,7 @@ router.get('/admin/all', protect, async (req, res) => {
 });
 
 // Create giveaway with image upload (admin)
-router.post('/admin/create', protect, upload.single('image'), handleMulterError, async (req, res) => {
+router.post('/admin/create', protect, authorize('admin'), uploadGiveawayMedia('image'), async (req, res) => {
   try {
     console.log('📝 Creating giveaway...');
     console.log('Request body:', req.body);
@@ -153,6 +83,7 @@ router.post('/admin/create', protect, upload.single('image'), handleMulterError,
     
     // Validate required fields
     if (!title || !description || !prize || !startDate || !endDate) {
+      await deleteLocalFile(req.file?.publicPath);
       return res.status(400).json({ 
         message: 'Missing required fields',
         missing: { 
@@ -164,36 +95,33 @@ router.post('/admin/create', protect, upload.single('image'), handleMulterError,
         }
       });
     }
-    
-    let image = null;
-    let imageUrl = '';
-    let imagePublicId = '';
-    if (req.file) {
-      image = req.file.filename;
-      imageUrl = req.file.path || req.file.secure_url || '';
-      imagePublicId = req.file.filename || '';
-      console.log('✅ Image uploaded:', image);
-    } else {
-      console.log('⚠️ No image uploaded');
+
+    const image = req.file?.publicPath || null;
+    const imageUrl = image || '';
+
+    let giveaway;
+    try {
+      giveaway = await Giveaway.create({
+        title,
+        description,
+        image,
+        imageUrl,
+        imagePublicId: '',
+        prize,
+        startDate: new Date(startDate),
+        endDate: new Date(endDate),
+        isActive: true,
+        createdBy: req.user._id
+      });
+    } catch (error) {
+      await deleteLocalFile(image);
+      throw error;
     }
-    
-    const giveaway = await Giveaway.create({
-      title,
-      description,
-      image,
-      imageUrl,
-      imagePublicId,
-      prize,
-      startDate: new Date(startDate),
-      endDate: new Date(endDate),
-      isActive: true,
-      createdBy: req.user._id
-    });
     
     console.log('✅ Giveaway created:', giveaway._id);
     
     const responseGiveaway = giveaway.toObject();
-    responseGiveaway.imageUrl = getImageUrl(req, giveaway);
+    responseGiveaway.imageUrl = getImageUrl(giveaway);
     
     res.json({
       success: true,
@@ -211,7 +139,7 @@ router.post('/admin/create', protect, upload.single('image'), handleMulterError,
 });
 
 // Update giveaway with image upload (admin)
-router.put('/admin/:id', protect, upload.single('image'), handleMulterError, async (req, res) => {
+router.put('/admin/:id', protect, authorize('admin'), uploadGiveawayMedia('image'), async (req, res) => {
   try {
     console.log('📝 Updating giveaway:', req.params.id);
     
@@ -224,6 +152,7 @@ router.put('/admin/:id', protect, upload.single('image'), handleMulterError, asy
     
     const giveaway = await Giveaway.findById(id);
     if (!giveaway) {
+      await deleteLocalFile(req.file?.publicPath);
       return res.status(404).json({ message: 'Giveaway not found' });
     }
     
@@ -235,20 +164,25 @@ router.put('/admin/:id', protect, upload.single('image'), handleMulterError, asy
     if (endDate) giveaway.endDate = new Date(endDate);
     if (isActive !== undefined) giveaway.isActive = isActive;
     
-    // Handle image upload
+    const previousImage = giveaway.imageUrl || giveaway.image;
     if (req.file) {
-      await deleteStoredImage(giveaway);
-      giveaway.image = req.file.filename;
-      giveaway.imageUrl = req.file.path || req.file.secure_url || '';
-      giveaway.imagePublicId = req.file.filename || '';
+      giveaway.image = req.file.publicPath;
+      giveaway.imageUrl = req.file.publicPath;
+      giveaway.imagePublicId = '';
       console.log('✅ New image uploaded:', giveaway.image);
     }
     
-    await giveaway.save();
+    try {
+      await giveaway.save();
+    } catch (error) {
+      await deleteLocalFile(req.file?.publicPath);
+      throw error;
+    }
+    if (req.file) await deleteStoredImage({ image: previousImage });
     console.log('✅ Giveaway updated:', giveaway._id);
     
     const responseGiveaway = giveaway.toObject();
-    responseGiveaway.imageUrl = getImageUrl(req, giveaway);
+    responseGiveaway.imageUrl = getImageUrl(giveaway);
     
     res.json({
       success: true,
@@ -271,10 +205,8 @@ router.delete('/admin/:id', protect, async (req, res) => {
       return res.status(403).json({ message: 'Admin access required' });
     }
     
-    const giveaway = await Giveaway.findById(req.params.id);
+    const giveaway = await Giveaway.findByIdAndDelete(req.params.id);
     if (giveaway) await deleteStoredImage(giveaway);
-    
-    await Giveaway.findByIdAndDelete(req.params.id);
     console.log('✅ Giveaway deleted:', req.params.id);
     
     res.json({

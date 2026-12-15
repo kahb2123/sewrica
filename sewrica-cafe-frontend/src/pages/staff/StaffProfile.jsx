@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { toast } from 'react-toastify';
-import { authService } from '../../services/api';
+import { authService, resolveMediaUrl } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/useLanguage';
 import './StaffProfile.css';
@@ -94,7 +94,7 @@ const StaffProfile = () => {
           <h3>{t('Personal details')}</h3>
           <div className="staff-profile-photo">
             {avatar
-              ? <img src={avatar} alt={t('Profile')} />
+              ? <img src={resolveMediaUrl(avatar)} alt={t('Profile')} />
               : <span aria-hidden="true">{(user?.name || 'S').charAt(0).toUpperCase()}</span>}
           </div>
           <label className="staff-profile-photo-label" htmlFor="staff-profile-picture">

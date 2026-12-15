@@ -1,7 +1,7 @@
 // src/components/GiveawayBanner.jsx
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import api from '../services/api';
+import api, { resolveMediaUrl } from '../services/api';
 import { useLanguage } from '../context/useLanguage';
 import './GiveawayBanner.css';
 
@@ -84,7 +84,7 @@ const GiveawayBanner = () => {
         >
           ✕
         </button>
-        <div className="giveaway-banner-image" style={{ backgroundImage: `url(${giveaway.imageUrl})` }}>
+        <div className="giveaway-banner-image" style={{ backgroundImage: `url(${resolveMediaUrl(giveaway.imageUrl)})` }}>
           <div className="giveaway-banner-overlay">
             <div className="giveaway-banner-content">
               <div className="giveaway-badge">

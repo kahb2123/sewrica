@@ -1,7 +1,7 @@
 // src/pages/admin/tabs/StaffTab.jsx
 import React, { useState, useEffect, useCallback } from 'react';
 import { FiSearch, FiX } from 'react-icons/fi';
-import { adminService, ROLE_PERMISSIONS, PERMISSIONS } from '../../../services/api';
+import { adminService, ROLE_PERMISSIONS, PERMISSIONS, resolveMediaUrl } from '../../../services/api';
 import { toast } from 'react-toastify';
 import { useLanguage } from '../../../context/useLanguage';
 import { getPermissionLabel } from '../../../utils/permissionLabels';
@@ -27,7 +27,7 @@ const StaffAvatar = ({ name, imageUrl }) => {
   return (
     <div className="staff-avatar">
       {imageUrl && !imageFailed ? (
-        <img src={imageUrl} alt="" onError={() => setImageFailed(true)} />
+        <img src={resolveMediaUrl(imageUrl)} alt="" onError={() => setImageFailed(true)} />
       ) : (
         <span>{getStaffInitials(name)}</span>
       )}

@@ -1,144 +1,148 @@
-﻿const multer = require('multer');
-const { storage, profileStorage } = require('../config/cloudinary'); // Import Cloudinary storage
-const path = require('path');
+const crypto = require('crypto');
 const fs = require('fs');
+const multer = require('multer');
+const path = require('path');
+const { UPLOAD_DIR } = require('../utils/uploadPaths');
 
-// Note: We're keeping the uploads directory check for backward compatibility
-// but new uploads will go to Cloudinary
-const uploadDir = path.join(__dirname, '../../uploads');
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
-  console.log('≡ƒôü Created uploads folder (for backward compatibility)');
-}
+const IMAGE_SIZE_LIMIT = 5 * 1024 * 1024;
+const HERO_VIDEO_SIZE_LIMIT = 50 * 1024 * 1024;
+const FOLDERS = new Set(['menu', 'staff', 'hero', 'giveaways', 'general']);
 
-// File filter (same as before)
-const fileFilter = (req, file, cb) => {
-  const allowedTypes = /jpeg|jpg|png|gif|webp/;
-  const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
-  const mimetype = allowedTypes.test(file.mimetype);
+const imageMimeTypes = {
+  '.jpg': ['image/jpeg', 'image/jpg'],
+  '.jpeg': ['image/jpeg', 'image/jpg'],
+  '.png': ['image/png'],
+  '.webp': ['image/webp'],
+  '.gif': ['image/gif']
+};
+const heroVideoMimeTypes = {
+  '.mp4': ['video/mp4'],
+  '.webm': ['video/webm'],
+  '.mov': ['video/quicktime', 'video/x-quicktime']
+};
 
-  if (mimetype && extname) {
-    return cb(null, true);
-  } else {
-    cb(new Error('Only image files are allowed (jpg, jpeg, png, gif, webp)'));
+const createStorage = (folderName) => multer.diskStorage({
+  destination(req, file, callback) {
+    const destination = path.join(UPLOAD_DIR, folderName);
+    fs.mkdir(destination, { recursive: true }, (error) => callback(error, destination));
+  },
+  filename(req, file, callback) {
+    const extension = path.extname(file.originalname).toLowerCase();
+    const uniqueSuffix = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}`;
+    callback(null, `${folderName}-${uniqueSuffix}${extension}`);
   }
+});
+
+const fileFilterFor = (folderName) => (req, file, callback) => {
+  const extension = path.extname(file.originalname).toLowerCase();
+  const allowedMimeTypes = folderName === 'hero'
+    ? { ...imageMimeTypes, ...heroVideoMimeTypes }
+    : imageMimeTypes;
+
+  if (allowedMimeTypes[extension]?.includes(file.mimetype)) {
+    return callback(null, true);
+  }
+
+  callback(new Error(folderName === 'hero'
+    ? 'Hero uploads must be JPEG, PNG, WEBP, GIF, MP4, WEBM, or MOV files'
+    : 'Uploads must be JPEG, PNG, WEBP, or GIF images'));
 };
 
-// Create multer instance with Cloudinary storage
-const upload = multer({
-  storage: storage,
-  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit
-  fileFilter: fileFilter
-});
+const createUploader = (folderName) => {
+  if (!FOLDERS.has(folderName)) {
+    throw new Error(`Unsupported upload folder: ${folderName}`);
+  }
 
-const profileUpload = multer({
-  storage: profileStorage,
-  limits: { fileSize: 5 * 1024 * 1024 },
-  fileFilter
-});
+  return multer({
+    storage: createStorage(folderName),
+    limits: { fileSize: folderName === 'hero' ? HERO_VIDEO_SIZE_LIMIT : IMAGE_SIZE_LIMIT },
+    fileFilter: fileFilterFor(folderName)
+  });
+};
 
-// Enhanced error handling middleware for single image upload
-const uploadSingleImage = (fieldName = 'image', uploader = upload) => {
+const respondToUploadError = (error, req, res, fieldName) => {
+  if (!error) return false;
+
+  if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
+    const maxMb = req.uploadFolder === 'hero' ? 50 : 5;
+    res.status(400).json({ success: false, message: `File too large. Maximum size is ${maxMb}MB.` });
+    return true;
+  }
+
+  if (error instanceof multer.MulterError && error.code === 'LIMIT_UNEXPECTED_FILE') {
+    res.status(400).json({ success: false, message: `Unexpected field name. Expected: ${fieldName}` });
+    return true;
+  }
+
+  if (/^(Uploads must|Hero uploads must)/.test(error.message || '')) {
+    res.status(400).json({ success: false, message: error.message });
+    return true;
+  }
+
+  return false;
+};
+
+const uploadToFolder = (folderName, fieldName = 'image') => {
+  const uploader = createUploader(folderName);
+
   return (req, res, next) => {
-    const singleUpload = uploader.single(fieldName);
-    
-    singleUpload(req, res, function(err) {
-      if (err instanceof multer.MulterError) {
-        // A Multer error occurred during upload
-        console.error('Γ¥î Multer upload error:', err);
-        
-        if (err.code === 'LIMIT_FILE_SIZE') {
-          return res.status(400).json({
-            success: false,
-            message: 'File too large. Maximum size is 5MB.'
-          });
-        }
-        
-        if (err.code === 'LIMIT_UNEXPECTED_FILE') {
-          return res.status(400).json({
-            success: false,
-            message: 'Unexpected field name. Expected: ' + fieldName
-          });
-        }
-        
-        return res.status(400).json({
-          success: false,
-          message: `Upload error: ${err.message}`
-        });
-      } else if (err) {
-        // An unknown error occurred (like fileFilter rejection)
-        console.error('Γ¥î Unknown upload error:', err);
-        return res.status(400).json({
-          success: false,
-          message: err.message || 'Error uploading file'
-        });
+    req.uploadFolder = folderName;
+    uploader.single(fieldName)(req, res, (error) => {
+      if (error) {
+        if (respondToUploadError(error, req, res, fieldName)) return;
+        return next(error);
       }
-      
-      // Log successful upload
+
       if (req.file) {
-        console.log('Γ£à File uploaded successfully:', {
-          filename: req.file.filename,
-          path: req.file.path,
-          size: req.file.size,
-          mimetype: req.file.mimetype
-        });
+        const isImage = req.file.mimetype.startsWith('image/');
+        if (folderName === 'hero' && isImage && req.file.size > IMAGE_SIZE_LIMIT) {
+          return fs.unlink(req.file.path, (unlinkError) => {
+            if (unlinkError) return next(unlinkError);
+            res.status(400).json({
+              success: false,
+              message: 'Hero images cannot exceed 5MB.'
+            });
+          });
+        }
+
+        req.file.publicPath = `/uploads/${folderName}/${req.file.filename}`;
       }
-      
-      // Everything went fine
+
       next();
     });
   };
 };
 
-// Enhanced error handling middleware for multiple image uploads (if needed)
 const uploadMultipleImages = (fieldName = 'images', maxCount = 5) => {
+  const uploader = createUploader('menu');
+
   return (req, res, next) => {
-    const multipleUpload = upload.array(fieldName, maxCount);
-    
-    multipleUpload(req, res, function(err) {
-      if (err instanceof multer.MulterError) {
-        console.error('Γ¥î Multer upload error:', err);
-        
-        if (err.code === 'LIMIT_FILE_SIZE') {
-          return res.status(400).json({
-            success: false,
-            message: 'One or more files are too large. Maximum size per file is 5MB.'
-          });
-        }
-        
-        if (err.code === 'LIMIT_FILE_COUNT') {
-          return res.status(400).json({
-            success: false,
-            message: `Too many files. Maximum allowed is ${maxCount}.`
-          });
-        }
-        
-        return res.status(400).json({
-          success: false,
-          message: `Upload error: ${err.message}`
-        });
-      } else if (err) {
-        console.error('Γ¥î Unknown upload error:', err);
-        return res.status(400).json({
-          success: false,
-          message: err.message || 'Error uploading files'
-        });
+    req.uploadFolder = 'menu';
+    uploader.array(fieldName, maxCount)(req, res, (error) => {
+      if (error) {
+        if (respondToUploadError(error, req, res, fieldName)) return;
+        return next(error);
       }
-      
-      // Log successful uploads
-      if (req.files && req.files.length > 0) {
-        console.log(`Γ£à ${req.files.length} files uploaded successfully`);
-      }
-      
+      (req.files || []).forEach((file) => {
+        file.publicPath = `/uploads/menu/${file.filename}`;
+      });
       next();
     });
   };
 };
 
-// Export both the base upload and the enhanced middleware
+const upload = createUploader('menu');
+
 module.exports = {
-  upload, // Base multer instance (if needed)
-  uploadSingleImage, // Enhanced middleware with error handling
-  uploadSingleProfileImage: (fieldName = 'profilePicture') => uploadSingleImage(fieldName, profileUpload),
-  uploadMultipleImages // For multiple image uploads (if needed)
+  UPLOAD_DIR,
+  upload,
+  uploadToFolder,
+  uploadMenuImage: (fieldName = 'image') => uploadToFolder('menu', fieldName),
+  uploadSingleImage: (fieldName = 'image') => uploadToFolder('menu', fieldName),
+  uploadStaffAvatar: (fieldName = 'profilePicture') => uploadToFolder('staff', fieldName),
+  uploadSingleProfileImage: (fieldName = 'profilePicture') => uploadToFolder('staff', fieldName),
+  uploadHeroMedia: (fieldName = 'media') => uploadToFolder('hero', fieldName),
+  uploadGiveawayMedia: (fieldName = 'image') => uploadToFolder('giveaways', fieldName),
+  uploadGeneralMedia: (fieldName = 'file') => uploadToFolder('general', fieldName),
+  uploadMultipleImages
 };

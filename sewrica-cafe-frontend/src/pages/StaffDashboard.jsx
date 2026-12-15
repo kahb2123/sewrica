@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { staffService, PERMISSIONS } from '../services/api';
+import { staffService, PERMISSIONS, resolveMediaUrl } from '../services/api';
 import { useSocket } from '../context/SocketContext';
 import { useLanguage } from '../context/useLanguage';
 import StaffTaskCard from '../components/StaffTaskCard';
@@ -502,7 +502,7 @@ const StaffDashboard = () => {
         <div className="header-left">
           <div className="staff-avatar-large">
             {user?.profilePicture
-              ? <img src={user.profilePicture} alt={`${user.name}'s profile`} />
+              ? <img src={resolveMediaUrl(user.profilePicture)} alt={`${user.name}'s profile`} />
               : getRoleIcon()}
           </div>
           <div className="staff-info">

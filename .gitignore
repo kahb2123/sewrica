@@ -4,6 +4,7 @@
 !**/.env.example
 **/dist/
 **/dist-ssr/
+sewrica-cafe-backend/public/uploads/
 **/.cache/
 **/vercel_env*.json
 **/vercel_deploys*.json

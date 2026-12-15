@@ -15,10 +15,26 @@ Manual steps (Render):
 1. Create a Render Web Service, connect your GitHub repo.
 2. Create a MySQL database and set `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`,
    `MYSQL_PASSWORD`, and `MYSQL_DATABASE` together with `JWT_SECRET` and
-   `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, and
-   `NODE_ENV=production` in the Render dashboard. Store Cloudinary values as
-   deployment secrets; never commit them to the repository.
+   `NODE_ENV=production` in the Render dashboard.
 3. Deploy.
+
+## Local media storage
+
+Uploads are stored under `UPLOAD_DIR` in `menu`, `staff`, `hero`, `giveaways`,
+and `general` subfolders. Set `UPLOAD_DIR` to a persistent, web-readable and
+writable directory on the production server. The default is
+`/home/sewricqe/public_html/uploads` in production and
+`sewrica-cafe-backend/public/uploads` in local development. The server serves
+these files at both `/uploads` and `/api/uploads`.
+
+To migrate existing Cloudinary images, back up the MySQL database and set the
+backend database variables and `UPLOAD_DIR` first. Then run
+`npm run migrate:cloudinary` from `sewrica-cafe-backend`. The one-time script
+copies Cloudinary media for menu items, user profiles, and giveaways into the
+matching folders and updates their database paths. It is not run at startup.
+The current normalized schema has no hero/settings media table to migrate;
+the shared upload middleware already provides a `hero` folder helper for a
+future hero-media route.
 
 Creating the first Railway admin:
 1. Generate a random 32-byte token, for example with

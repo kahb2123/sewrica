@@ -1,7 +1,7 @@
 // src/pages/admin/tabs/GiveawayTab.jsx
 import React, { useState, useEffect } from 'react';
 import { toast } from 'react-toastify';
-import api from '../../../services/api';
+import api, { resolveMediaUrl } from '../../../services/api';
 import Pagination from '../../../components/Pagination';
 import usePagination from '../../../hooks/usePagination';
 import './GiveawayTab.css';
@@ -209,7 +209,7 @@ const handleSubmit = async (e) => {
                 />
                 {imagePreview && (
                   <div className="image-preview">
-                    <img src={imagePreview} alt="Preview" />
+                    <img src={resolveMediaUrl(imagePreview)} alt="Preview" />
                     <button 
                       type="button"
                       className="remove-image"
@@ -271,7 +271,7 @@ const handleSubmit = async (e) => {
             <div key={giveaway._id} className="giveaway-card">
               {giveaway.imageUrl && (
                 <div className="giveaway-card-image">
-                  <img src={giveaway.imageUrl} alt={giveaway.title} />
+                  <img src={resolveMediaUrl(giveaway.imageUrl)} alt={giveaway.title} />
                 </div>
               )}
               <div className="giveaway-card-content">

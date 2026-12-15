@@ -12,7 +12,7 @@ import {
 import { MdDeliveryDining, MdRestaurantMenu } from 'react-icons/md';
 import { RiTakeawayLine } from 'react-icons/ri';
 import { toast } from 'react-toastify';
-import { orderService, UPLOADS_URL } from '../services/api';
+import { orderService, resolveMediaUrl } from '../services/api';
 import { stripeConfigured } from '../services/stripe';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/useLanguage';
@@ -56,12 +56,7 @@ const Cart = () => {
       return 'https://via.placeholder.com/100x100?text=No+Image';
     }
 
-    if (imagePath.startsWith('http')) {
-      return imagePath;
-    }
-
-    const cleanPath = imagePath.startsWith('/') ? imagePath.slice(1) : imagePath;
-    return `${UPLOADS_URL}/${cleanPath}`;
+    return resolveMediaUrl(imagePath) || 'https://via.placeholder.com/100x100?text=No+Image';
   };
 
   const getCategoryEmoji = (category) => {

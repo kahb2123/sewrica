@@ -12,6 +12,7 @@ dotenv.config();
 const database = require('./src/database');
 const app = express();
 const server = http.createServer(app);
+const { UPLOAD_DIR } = require('./src/utils/uploadPaths');
 
 // ========== CORS CONFIGURATION ==========
 const configuredOrigins = (process.env.CORS_ORIGINS || '')
@@ -96,8 +97,12 @@ app.use(cors({
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
-// Serve static files
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+// Serve uploaded media whether Passenger preserves its /api mount prefix or not.
+app.use('/uploads', express.static(UPLOAD_DIR));
+app.use('/api/uploads', express.static(UPLOAD_DIR));
+const legacyUploadsDir = path.join(__dirname, 'uploads');
+app.use('/uploads', express.static(legacyUploadsDir));
+app.use('/api/uploads', express.static(legacyUploadsDir));
 
 // ========== SOCKET.IO SETUP ==========
 const io = socketIo(server, {

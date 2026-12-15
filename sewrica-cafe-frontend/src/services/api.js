@@ -1,5 +1,7 @@
 ﻿// src/services/api.js
 import axios from 'axios';
+import { resolveMediaUrl, UPLOADS_URL } from '../utils/resolveMediaUrl';
+export { resolveMediaUrl, UPLOADS_URL };
 
 // Get API URL from environment variables
 const configuredApiUrl = import.meta.env.VITE_API_URL?.trim();
@@ -11,9 +13,6 @@ const API_URL = configuredApiUrl
     : 'http://localhost:5000/api');
 
 console.log('≡ƒöº API_URL:', API_URL);
-
-// Base uploads URL for LOCAL files ONLY (backward compatibility)
-export const UPLOADS_URL = API_URL.replace(/\/api\/?$/, '') + '/uploads';
 
 // Create axios instance
 const api = axios.create({
@@ -2037,10 +2036,7 @@ export const cartService = {
 
 // ========== IMAGE HELPER FUNCTION ==========
 export const getImageUrl = (image) => {
-  if (!image) return null;
-  if (image.startsWith('http')) return image;
-  if (image === 'default-food.jpg') return null;
-  return `${UPLOADS_URL}/${image}`;
+  return resolveMediaUrl(image);
 };
 
 // ========== ORDER NUMBER HELPER ==========

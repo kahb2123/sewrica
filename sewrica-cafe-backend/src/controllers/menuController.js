@@ -1,7 +1,6 @@
 const MenuItem = require('../models/MenuItem');
 const MenuCategory = require('../models/MenuCategory');
-const fs = require('fs');
-const path = require('path');
+const deleteLocalFile = require('../utils/deleteLocalFile');
 
 // @desc    Get all menu items
 // @route   GET /api/menu
@@ -109,6 +108,7 @@ const getMenuItemsByCategory = async (req, res) => {
 // @route   POST /api/menu
 // @access  Private/Admin
 const createMenuItem = async (req, res) => {
+  let uploadedImagePath;
   try {
     console.log('\n[createMenuItem] headers:', req.headers['content-type']);
     console.log('[createMenuItem] file:', !!req.file, req.file);
@@ -134,25 +134,17 @@ const createMenuItem = async (req, res) => {
     // Check if item already exists
     const itemExists = await MenuItem.findOne({ name });
     if (itemExists) {
+      await deleteLocalFile(req.file?.publicPath);
       return res.status(400).json({
         success: false,
         message: 'Menu item with this name already exists'
       });
     }
 
-    // Handle image upload - FIXED: Use req.file.path for Cloudinary URL
     let imageUrl = 'default-food.jpg';
     if (req.file) {
-      // For Cloudinary, the full URL is in req.file.path
-      imageUrl = req.file.path; 
-      console.log('✅ Image uploaded to Cloudinary URL:', imageUrl);
-      
-      // Also log the full file object for debugging
-      console.log('📸 File object:', {
-        filename: req.file.filename,
-        path: req.file.path,
-        size: req.file.size
-      });
+      imageUrl = req.file.publicPath;
+      uploadedImagePath = imageUrl;
     }
 
     const menuItem = await MenuItem.create({
@@ -162,7 +154,7 @@ const createMenuItem = async (req, res) => {
       fullDescription,
       price: Number(price),
       category,
-      image: imageUrl, // This will now be the full Cloudinary URL
+      image: imageUrl,
       spiceLevel: spiceLevel || '🌶️',
       prepTime: prepTime || '15 min',
       calories: calories || '500 kcal',
@@ -174,6 +166,7 @@ const createMenuItem = async (req, res) => {
       greekText: greekText || ''
     });
 
+    uploadedImagePath = null;
     console.log('✅ Menu item created with image URL:', menuItem.image);
 
     res.status(201).json({
@@ -181,6 +174,7 @@ const createMenuItem = async (req, res) => {
       data: menuItem
     });
   } catch (error) {
+    if (uploadedImagePath) await deleteLocalFile(uploadedImagePath);
     console.error('❌ Error creating menu item:', error);
     res.status(500).json({
       success: false,
@@ -193,10 +187,12 @@ const createMenuItem = async (req, res) => {
 // @route   PUT /api/menu/:id
 // @access  Private/Admin
 const updateMenuItem = async (req, res) => {
+  let uploadedImagePath;
   try {
     let menuItem = await MenuItem.findById(req.params.id);
     
     if (!menuItem) {
+      await deleteLocalFile(req.file?.publicPath);
       return res.status(404).json({
         success: false,
         message: 'Menu item not found'
@@ -210,28 +206,10 @@ const updateMenuItem = async (req, res) => {
       return !!value;
     };
 
-    // Handle image update with Cloudinary - FIXED
+    const previousImage = menuItem.image;
     if (req.file) {
-      // Delete old image from Cloudinary if it exists and is from Cloudinary
-      if (menuItem.image && menuItem.image !== 'default-food.jpg' && menuItem.image.includes('cloudinary')) {
-        try {
-          // Extract public_id from the Cloudinary URL
-          // URL format: https://res.cloudinary.com/ddcgxk48k/image/upload/v1234567/sewrica-cafe/menu-items/menu-123456789
-          const urlParts = menuItem.image.split('/');
-          const publicIdWithVersion = urlParts.slice(urlParts.indexOf('upload') + 2).join('/');
-          // Remove version if present (v1234567/)
-          const publicId = publicIdWithVersion.replace(/^v\d+\//, '').split('.')[0];
-          
-          const result = await cloudinary.uploader.destroy(publicId);
-          console.log('✅ Deleted old image from Cloudinary:', result);
-        } catch (cloudinaryError) {
-          console.log('⚠️ Could not delete from Cloudinary:', cloudinaryError.message);
-        }
-      }
-      
-      // FIXED: Use req.file.path for the full Cloudinary URL
-      req.body.image = req.file.path;
-      console.log('✅ Updated with new Cloudinary image:', req.file.path);
+      req.body.image = req.file.publicPath;
+      uploadedImagePath = req.file.publicPath;
     }
 
     // Parse ingredients if provided
@@ -259,6 +237,15 @@ const updateMenuItem = async (req, res) => {
       { new: true, runValidators: true }
     );
 
+    if (!menuItem) {
+      await deleteLocalFile(uploadedImagePath);
+      uploadedImagePath = null;
+      return res.status(404).json({ success: false, message: 'Menu item not found' });
+    }
+
+    uploadedImagePath = null;
+    if (req.file) await deleteLocalFile(previousImage);
+
     console.log('✅ Menu item updated, image:', menuItem.image);
 
     res.json({
@@ -266,6 +253,7 @@ const updateMenuItem = async (req, res) => {
       data: menuItem
     });
   } catch (error) {
+    if (uploadedImagePath) await deleteLocalFile(uploadedImagePath);
     console.error('❌ Error updating menu item:', error);
     res.status(500).json({
       success: false,
@@ -292,15 +280,8 @@ const deleteMenuItem = async (req, res) => {
       });
     }
 
-    // Delete image file if not default
-    if (menuItem.image !== 'default-food.jpg') {
-      const imagePath = path.join(__dirname, '../../uploads', menuItem.image);
-      if (fs.existsSync(imagePath)) {
-        fs.unlinkSync(imagePath);
-      }
-    }
-
     await menuItem.deleteOne();
+    await deleteLocalFile(menuItem.image);
 
     res.json({
       success: true,

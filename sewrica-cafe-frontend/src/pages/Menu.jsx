@@ -14,7 +14,7 @@ import { RiTakeawayLine, RiRestaurantLine } from 'react-icons/ri';
 import { LuClock as Clock, LuFlame as Flame } from 'react-icons/lu';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import { menuService, UPLOADS_URL } from '../services/api';
+import { menuService, resolveMediaUrl } from '../services/api';
 import LoadingSpinner from '../components/LoadingSpinner';
 import Pagination from '../components/Pagination';
 import usePagination from '../hooks/usePagination';
@@ -255,34 +255,7 @@ const Menu = () => {
 
   // UPDATED: Image URL helper function for Cloudinary + local fallback
   const getImageUrl = (image) => {
-    if (!image) return null;
-    
-    console.log('Original image path:', image);
-    
-    // If it's already a full URL (Cloudinary or other)
-    if (image.startsWith('http')) {
-      console.log('Using full URL:', image);
-      return image;
-    }
-    
-    // If it's default-food.jpg, return null to show fallback
-    if (image === 'default-food.jpg') {
-      console.log('Default image, using fallback');
-      return null;
-    }
-    
-    // Check if it's a Cloudinary URL without protocol (rare case)
-    if (image.includes('res.cloudinary.com')) {
-      const fullUrl = `https:${image}`;
-      console.log('Converted to HTTPS URL:', fullUrl);
-      return fullUrl;
-    }
-    
-    // For backward compatibility - local uploads
-    // This is only for existing local images
-    const localUrl = `${UPLOADS_URL}/${image}`;
-    console.log('Using local URL:', localUrl);
-    return localUrl;
+    return resolveMediaUrl(image);
   };
 
   const handleItemClick = (item) => {

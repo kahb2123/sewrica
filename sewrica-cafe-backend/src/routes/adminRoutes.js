@@ -11,6 +11,7 @@ const bcrypt = require('bcryptjs');
 const { isValidObjectId } = require('../utils/ids');
 const { getUnifiedReport, buildCsv, buildPdf } = require('../services/reportService');
 const database = require('../config/database');
+const deleteLocalFile = require('../utils/deleteLocalFile');
 const {
   referenceIdExpression,
   referenceIdClauses
@@ -159,6 +160,7 @@ router.delete('/staff/:id', async (req, res) => {
     }
 
     await staff.deleteOne();
+    await deleteLocalFile(staff.profileImageUrl);
 
     res.json({
       success: true,

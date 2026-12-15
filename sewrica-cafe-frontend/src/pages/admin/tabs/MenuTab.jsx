@@ -3,7 +3,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext'; // Import useAuth
 import { useLanguage } from '../../../context/useLanguage';
-import { menuService, UPLOADS_URL } from '../../../services/api';
+import { menuService, resolveMediaUrl } from '../../../services/api';
 import { toast } from 'react-toastify';
 import Pagination from '../../../components/Pagination';
 import usePagination from '../../../hooks/usePagination';
@@ -260,10 +260,7 @@ const MenuTab = () => {
   };
 
   const getImageUrl = (image) => {
-    if (!image) return null;
-    if (image.startsWith('http')) return image;
-    if (image === 'default-food.jpg') return null;
-    return `${UPLOADS_URL}/${image}`;
+    return resolveMediaUrl(image);
   };
 
   const translateCategory = (category) => {
