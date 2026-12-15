@@ -11,6 +11,7 @@ const StockAdjustment = require('../models/StockAdjustment');
 const FinancialTransaction = require('../models/FinancialTransaction');
 const { isValidObjectId } = require('../utils/ids');
 const LotteryService = require('../services/lotteryService');
+const { highestOrderNumberSequence } = require('../utils/orderNumberSequence');
 const {
   createGuestAccessToken,
   hashGuestAccessToken,
@@ -1170,42 +1171,59 @@ const ORDER_NUMBER_MAX_ATTEMPTS = 25;
 const DAILY_ORDER_NUMBER_LENGTH = 4;
 const ORDER_TIME_ZONE = 'Africa/Addis_Ababa';
 
-const initializeOrderNumberCounter = async () => {
-  const counterExists = await Counter.exists({ _id: ORDER_NUMBER_COUNTER_ID });
-  if (counterExists) {
-    return;
-  }
-
+const getHighestExistingOrderNumberSequence = async () => {
   const [latestOrder] = await Order.aggregate([
     { $match: { orderNumber: /^\d+$/ } },
     { $project: { orderNumberValue: { $toLong: '$orderNumber' } } },
     { $sort: { orderNumberValue: -1 } },
     { $limit: 1 }
   ]);
-  const initialSequence = latestOrder ? Number(latestOrder.orderNumberValue) : 0;
+  return highestOrderNumberSequence([latestOrder && latestOrder.orderNumberValue]);
+};
 
-  try {
-    await Counter.create({ _id: ORDER_NUMBER_COUNTER_ID, sequence: initialSequence });
-  } catch (error) {
-    if (error.code !== 11000) {
-      throw error;
-    }
+const advanceCounterAtLeast = async (counterId, sequence) => {
+  const counter = await Counter.findOneAndUpdate(
+    { _id: counterId },
+    { $max: { sequence } },
+    { new: true, upsert: true }
+  );
+  if (!counter) {
+    throw new Error(`Failed to synchronize the order number counter ${counterId}`);
   }
+  return counter;
 };
 
 const generateOrderNumber = async () => {
-  await initializeOrderNumberCounter();
-  const counter = await Counter.findOneAndUpdate(
-    { _id: ORDER_NUMBER_COUNTER_ID },
-    { $inc: { sequence: 1 } },
-    { new: true }
+  await advanceCounterAtLeast(
+    ORDER_NUMBER_COUNTER_ID,
+    await getHighestExistingOrderNumberSequence()
   );
 
-  if (!counter) {
-    throw new Error('Failed to allocate the next order number');
+  for (let attempt = 0; attempt < ORDER_NUMBER_MAX_ATTEMPTS; attempt += 1) {
+    const counter = await Counter.findOneAndUpdate(
+      { _id: ORDER_NUMBER_COUNTER_ID },
+      { $inc: { sequence: 1 } },
+      { new: true }
+    );
+    if (!counter) {
+      throw new Error('Failed to allocate the next order number');
+    }
+
+    const orderNumber = String(counter.sequence).padStart(ORDER_NUMBER_LENGTH, '0');
+    if (!await Order.exists({ orderNumber })) {
+      return orderNumber;
+    }
+
+    await advanceCounterAtLeast(
+      ORDER_NUMBER_COUNTER_ID,
+      highestOrderNumberSequence([
+        counter.sequence,
+        await getHighestExistingOrderNumberSequence()
+      ])
+    );
   }
 
-  return String(counter.sequence).padStart(ORDER_NUMBER_LENGTH, '0');
+  throw new Error('Failed to allocate a unique order number after repeated collisions');
 };
 
 const getOrderDateKey = (date) => {
@@ -1222,31 +1240,18 @@ const getOrderDateKey = (date) => {
 const generateDailyOrderNumber = async (date) => {
   const orderDateKey = getOrderDateKey(date);
   const counterId = `dailyOrderNumber:${orderDateKey}`;
-  const counterExists = await Counter.exists({ _id: counterId });
-
-  if (!counterExists) {
-    const localDayStart = new Date(
-      `${orderDateKey.slice(0, 4)}-${orderDateKey.slice(4, 6)}-${orderDateKey.slice(6, 8)}T00:00:00+03:00`
-    );
-    const localDayEnd = new Date(localDayStart.getTime() + 24 * 60 * 60 * 1000);
-    const existingOrders = await Order.find({
-      createdAt: { $gte: localDayStart, $lt: localDayEnd }
-    }).select('orderNumber dailyOrderNumber').lean();
-    const initialSequence = existingOrders.reduce((max, order) => {
-      const value = Number(order.dailyOrderNumber || order.orderNumber);
-      return Number.isInteger(value) && value <= 10 ** DAILY_ORDER_NUMBER_LENGTH - 1
-        ? Math.max(max, value)
-        : max;
-    }, 0);
-
-    try {
-      await Counter.create({ _id: counterId, sequence: initialSequence });
-    } catch (error) {
-      if (error.code !== 11000) {
-        throw error;
-      }
-    }
-  }
+  const localDayStart = new Date(
+    `${orderDateKey.slice(0, 4)}-${orderDateKey.slice(4, 6)}-${orderDateKey.slice(6, 8)}T00:00:00+03:00`
+  );
+  const localDayEnd = new Date(localDayStart.getTime() + 24 * 60 * 60 * 1000);
+  const existingOrders = await Order.find({
+    createdAt: { $gte: localDayStart, $lt: localDayEnd }
+  }).select('orderNumber dailyOrderNumber').lean();
+  const existingDailySequence = highestOrderNumberSequence(
+    existingOrders.map((order) => order.dailyOrderNumber || order.orderNumber)
+      .filter((value) => Number(value) <= 10 ** DAILY_ORDER_NUMBER_LENGTH - 1)
+  );
+  await advanceCounterAtLeast(counterId, existingDailySequence);
 
   const counter = await Counter.findOneAndUpdate(
     { _id: counterId },

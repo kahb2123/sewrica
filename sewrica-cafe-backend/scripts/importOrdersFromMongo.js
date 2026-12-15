@@ -4,6 +4,7 @@ const { MongoClient } = require('mongodb');
 const database = require('../src/config/database');
 
 const BATCH_SIZE = 100;
+const ORDER_NUMBER_COUNTER_ID = 'orderNumber';
 const ORDER_COLUMNS = [
   'id', 'order_number', 'daily_order_number', 'order_date_key', 'customer_id',
   'created_by', 'processed_by', 'assigned_chef', 'assigned_delivery', 'assigned_waiter',
@@ -274,6 +275,28 @@ const importOrder = async (source, referenceCache) => {
   }
 };
 
+const syncOrderNumberCounter = async () => {
+  const [rows] = await database.pool.query(
+    `SELECT COALESCE(MAX(CAST(order_number AS UNSIGNED)), 0) AS highest_order_number
+     FROM orders
+     WHERE order_number REGEXP '^[0-9]+$'`
+  );
+  const highestOrderNumber = Number(rows[0].highest_order_number);
+  if (!Number.isSafeInteger(highestOrderNumber) || highestOrderNumber < 0) {
+    throw new Error('Could not determine the highest numeric order_number');
+  }
+
+  await database.pool.query(
+    `INSERT INTO counters (id, sequence, created_at, updated_at)
+     VALUES (?, ?, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))
+     ON DUPLICATE KEY UPDATE
+       sequence = GREATEST(sequence, VALUES(sequence)),
+       updated_at = VALUES(updated_at)`,
+    [ORDER_NUMBER_COUNTER_ID, highestOrderNumber]
+  );
+  return highestOrderNumber;
+};
+
 const runImport = async (args = process.argv.slice(2)) => {
   const sourceUri = process.env.SOURCE_MONGODB_URI || process.env.MONGODB_URI;
   if (!sourceUri) throw new Error('Set SOURCE_MONGODB_URI or MONGODB_URI to the source MongoDB connection string');
@@ -305,6 +328,7 @@ const runImport = async (args = process.argv.slice(2)) => {
         console.error(`Failed order ${idOf(sourceOrder._id) || '(missing id)'}: ${error.message}`);
       }
     }
+    await syncOrderNumberCounter();
   } finally {
     try {
       await client.close();
@@ -328,4 +352,11 @@ if (require.main === module) {
   });
 }
 
-module.exports = { importOrder, mapOrder, mapOrderItems, parseSince, runImport };
+module.exports = {
+  importOrder,
+  mapOrder,
+  mapOrderItems,
+  parseSince,
+  runImport,
+  syncOrderNumberCounter
+};
