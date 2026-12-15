@@ -16,13 +16,11 @@
 
 .orders-period-filter {
   display: flex;
-  flex-direction: column;
-  gap: 14px;
-  margin-bottom: 18px;
-  padding: 16px;
-  border: 1px solid rgba(92, 26, 27, 0.14);
-  border-radius: 12px;
-  background: #fffaf0;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 18px 0 12px;
 }
 
 .orders-period-controls {
@@ -34,10 +32,10 @@
 .orders-period-controls button {
   min-height: 40px;
   padding: 9px 16px;
-  border: 1px solid #5c1a1b;
-  border-radius: 8px;
-  background: #fffdf8;
-  color: #5c1a1b;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: #f8fafc;
+  color: #334155;
   font: inherit;
   font-weight: 700;
   cursor: pointer;
@@ -46,50 +44,16 @@
 
 .orders-period-controls button:hover,
 .orders-period-controls button.active {
-  border-color: #5c1a1b;
-  background: #5c1a1b;
-  color: #fff8e7;
-}
-
-.orders-custom-range {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(150px, 220px)) auto;
-  align-items: end;
-  gap: 12px;
-  padding-top: 12px;
-  border-top: 1px solid rgba(92, 26, 27, 0.14);
-}
-
-.orders-custom-range .order-search-field label {
-  color: #5c1a1b;
-}
-
-.orders-custom-range .order-search-field input:focus {
-  border-color: #d4af37;
-  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.2);
-}
-
-.orders-apply-range {
-  min-height: 42px;
-  padding: 9px 18px;
-  border: 1px solid #d4af37;
-  border-radius: 8px;
-  background: #d4af37;
-  color: #5c1a1b;
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.orders-apply-range:hover {
-  background: #c39b22;
+  border-color: #2563eb;
+  background: #2563eb;
+  color: #ffffff;
 }
 
 .orders-refresh-indicator {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: #5c1a1b;
+  color: #475569;
   font-size: 13px;
   font-weight: 600;
 }
@@ -97,8 +61,8 @@
 .orders-refresh-spinner {
   width: 14px;
   height: 14px;
-  border: 2px solid rgba(92, 26, 27, 0.2);
-  border-top-color: #d4af37;
+  border: 2px solid rgba(37, 99, 235, 0.2);
+  border-top-color: #2563eb;
   border-radius: 50%;
   animation: orders-refresh-spin 0.7s linear infinite;
 }
@@ -726,14 +690,6 @@
 @media (max-width: 768px) {
   .orders-tab {
     padding: 16px;
-  }
-
-  .orders-custom-range {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .orders-apply-range {
-    grid-column: 1 / -1;
   }
 
   .order-search {
