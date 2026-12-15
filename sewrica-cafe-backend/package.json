@@ -7,7 +7,8 @@
     "start": "node server.js",
     "dev": "nodemon server.js",
     "migrate:normalize": "node scripts/normalizeFromDocuments.js",
-    "migrate:cloudinary": "node scripts/migrateCloudinaryToLocal.js"
+    "migrate:cloudinary": "node scripts/migrateCloudinaryToLocal.js",
+    "import:mongo-orders": "node scripts/importOrdersFromMongo.js"
   },
   "keywords": [],
   "author": "",
@@ -19,6 +20,7 @@
     "dotenv": "^17.3.1",
     "express": "^5.2.1",
     "jsonwebtoken": "^9.0.3",
+    "mongodb": "^6.22.0",
     "multer": "^2.1.1",
     "mysql2": "^3.24.6",
     "pdfkit": "^0.20.2",
