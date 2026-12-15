@@ -23,6 +23,17 @@ const PAID = 'completed';
 const STAFF_ROLES = ['cook', 'delivery', 'cashier', 'waiter'];
 const REVENUE_ROLES = ['delivery', 'waiter'];
 const hasRevenueAttribution = (role) => REVENUE_ROLES.includes(role);
+const reportableStaffOrderFilter = (paymentProcessorIds) => ({
+  // Keep cancelled orders out of staff totals until an admin or cashier settles them.
+  $or: [
+    { status: { $ne: 'cancelled' } },
+    {
+      status: 'cancelled',
+      paymentStatus: PAID,
+      processedBy: { $in: paymentProcessorIds }
+    }
+  ]
+});
 
 const MS_PER_HOUR = 60 * 60 * 1000;
 
@@ -225,10 +236,19 @@ const getStaffPerformance = async (start, end, roleFilter) => {
   if (start) createdAt.$gte = start;
   if (end) createdAt.$lt = end;
   const range = Object.keys(createdAt).length ? { createdAt } : {};
+  const reportUsers = await User.find({
+    role: { $in: [...STAFF_ROLES, 'admin'] }
+  }).select('_id name role email isActive').lean();
+  const members = reportUsers.filter((member) =>
+    member.isActive && STAFF_ROLES.includes(member.role));
+  const paymentProcessorIds = reportUsers
+    .filter((member) => member.role === 'admin' || member.role === 'cashier')
+    .map((member) => member._id);
+  const reportableOrders = reportableStaffOrderFilter(paymentProcessorIds);
 
   const [chefs, delivery, cashiers, waiters] = await Promise.all([
     Order.aggregate([
-      { $match: { ...range, assignedChef: { $ne: null } } },
+      { $match: { ...range, ...reportableOrders, assignedChef: { $ne: null } } },
       {
         $group: {
           _id: referenceIdExpression('assignedChef'),
@@ -244,7 +264,7 @@ const getStaffPerformance = async (start, end, roleFilter) => {
       }
     ]),
     Order.aggregate([
-      { $match: { ...range, assignedDelivery: { $ne: null } } },
+      { $match: { ...range, ...reportableOrders, assignedDelivery: { $ne: null } } },
       {
         $group: {
           _id: referenceIdExpression('assignedDelivery'),
@@ -261,7 +281,7 @@ const getStaffPerformance = async (start, end, roleFilter) => {
     Order.aggregate([
       // Only orders this cashier actually processed. Previously this matched every
       // paid order, so every cashier was credited with the whole cafe's revenue.
-      { $match: { ...range, processedBy: { $ne: null } } },
+      { $match: { ...range, ...reportableOrders, processedBy: { $ne: null } } },
       { $addFields: { processorId: referenceIdExpression('processedBy') } },
       {
         $lookup: {
@@ -287,7 +307,7 @@ const getStaffPerformance = async (start, end, roleFilter) => {
       }
     ]),
     Order.aggregate([
-      { $match: { ...range, assignedWaiter: { $ne: null } } },
+      { $match: { ...range, ...reportableOrders, assignedWaiter: { $ne: null } } },
       {
         $group: {
           _id: referenceIdExpression('assignedWaiter'),
@@ -310,10 +330,6 @@ const getStaffPerformance = async (start, end, roleFilter) => {
     ...waiters.map((row) => ({ ...row, role: 'waiter' }))
   ];
 
-  const members = await User.find(
-    { isActive: true, role: { $in: STAFF_ROLES } },
-    'name role email'
-  ).lean();
   const performanceById = new Map(rows.map((row) => [String(row._id), row]));
 
   return members
@@ -354,7 +370,10 @@ const getStaffDetail = async (staffId, start, end) => {
   if (end) createdAt.$lt = end;
   const range = Object.keys(createdAt).length ? { createdAt } : {};
 
-  const member = await User.findById(staffId, 'name role email phone').lean();
+  const [member, paymentProcessorUsers] = await Promise.all([
+    User.findById(staffId, 'name role email phone').lean(),
+    User.find({ role: { $in: ['admin', 'cashier'] } }).select('_id').lean()
+  ]);
   if (!member) return null;
 
   const role = member.role;
@@ -370,7 +389,10 @@ const getStaffDetail = async (staffId, start, end) => {
 
   // Match both scalar IDs and references that were persisted as populated objects.
   const assignmentMatch = referenceIdMatch(assignmentField, member._id);
-  const match = { ...range, ...assignmentMatch };
+  const reportableOrders = reportableStaffOrderFilter(
+    paymentProcessorUsers.map((processor) => processor._id)
+  );
+  const match = { ...range, $and: [assignmentMatch, reportableOrders] };
   const deliveryStartedAt = {
     $ifNull: ['$deliveryStartedAt', '$cookingStartedAt']
   };

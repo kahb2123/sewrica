@@ -5,7 +5,31 @@ import { useAuth } from './AuthContext';
 import { toast } from 'react-toastify';
 
 const SocketContext = createContext();
+const API_URL = import.meta.env.VITE_API_URL?.trim().replace(/\/+$/, '');
+const USE_PASSENGER_SOCKET_PATH = import.meta.env.PROD || API_URL?.endsWith('/api');
+const getSocketUrl = () => {
+  if (USE_PASSENGER_SOCKET_PATH) {
+    return 'https://sewrica.com';
+  }
 
+  if (import.meta.env.VITE_SOCKET_URL
+    && !import.meta.env.VITE_SOCKET_URL.includes('intuitive-youth-production-d56f17f0')) {
+    return import.meta.env.VITE_SOCKET_URL;
+  }
+
+  if (API_URL && !API_URL.includes('intuitive-youth-production-d56f17f0')) {
+    return API_URL.replace(/\/api$/, '');
+  }
+
+  return import.meta.env.PROD
+    ? 'https://sewrica-production.up.railway.app'
+    : 'http://localhost:5000';
+};
+const SOCKET_URL = getSocketUrl();
+const SOCKET_PATH = USE_PASSENGER_SOCKET_PATH ? '/api/socket.io' : '/socket.io';
+
+// The provider and its consumer hook intentionally share this context module.
+// eslint-disable-next-line react-refresh/only-export-components
 export const useSocket = () => {
   const context = useContext(SocketContext);
   if (!context) {
@@ -19,27 +43,6 @@ export const SocketProvider = ({ children }) => {
   const [connected, setConnected] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
   const { user } = useAuth();
-
-  // Get socket URL - improved fallback
-  const getSocketUrl = () => {
-    // First check if VITE_SOCKET_URL is set
-    if (import.meta.env.VITE_SOCKET_URL
-      && !import.meta.env.VITE_SOCKET_URL.includes('intuitive-youth-production-d56f17f0')) {
-      return import.meta.env.VITE_SOCKET_URL;
-    }
-    
-    // If not, derive from VITE_API_URL
-    if (import.meta.env.VITE_API_URL
-      && !import.meta.env.VITE_API_URL.includes('intuitive-youth-production-d56f17f0')) {
-      return import.meta.env.VITE_API_URL.replace(/\/api$/, '');
-    }
-    
-    return import.meta.env.PROD
-      ? 'https://sewrica-production.up.railway.app'
-      : 'http://localhost:5000';
-  };
-
-  const SOCKET_URL = getSocketUrl();
 
   useEffect(() => {
     console.log('🔌 Attempting to connect to socket at:', SOCKET_URL);
@@ -56,7 +59,8 @@ export const SocketProvider = ({ children }) => {
 
     const newSocket = io(SOCKET_URL, {
       withCredentials: true,
-      transports: ['websocket', 'polling'],
+      path: SOCKET_PATH,
+      transports: USE_PASSENGER_SOCKET_PATH ? ['polling'] : ['websocket', 'polling'],
       reconnection: true,
       reconnectionAttempts: 10,
       reconnectionDelay: 1000,

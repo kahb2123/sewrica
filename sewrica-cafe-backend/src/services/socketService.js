@@ -32,7 +32,8 @@ const initSocket = (server, allowedOrigins = []) => {
       credentials: true,
       methods: ['GET', 'POST']
     },
-    transports: ['websocket', 'polling'],
+    path: '/socket.io',
+    transports: ['polling', 'websocket'],
     allowEIO3: true,
     pingTimeout: 60000,
     pingInterval: 25000
