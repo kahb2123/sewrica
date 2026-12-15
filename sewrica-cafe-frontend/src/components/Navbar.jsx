@@ -8,6 +8,7 @@ import {
 import { toast } from 'react-toastify';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/useLanguage';
+import { resolveMediaUrl } from '../services/api';
 import './Navbar.css';
 
 const Navbar = () => {
@@ -18,6 +19,10 @@ const Navbar = () => {
   const location = useLocation();
   const { user, logout } = useAuth();
   const { language, setLanguage, t, languages } = useLanguage();
+  const profileImage = user?.profileImageUrl
+    || user?.profile_image_url
+    || user?.profilePicture
+    || user?.avatar;
 
   const languageSelector = (className) => (
     <label className={className}>
@@ -205,7 +210,9 @@ const Navbar = () => {
             {user ? (
               <div className="user-menu">
                 <button className="user-menu-btn" title={t('User Menu')}>
-                  <FaUser className="user-icon" />
+                  {profileImage
+                    ? <img className="user-avatar-image" src={resolveMediaUrl(profileImage)} alt="" />
+                    : <FaUser className="user-icon" />}
                   <span className="user-name">{user?.name?.split(' ')[0] || 'User'}</span>
                 </button>
                 <div className="user-dropdown">

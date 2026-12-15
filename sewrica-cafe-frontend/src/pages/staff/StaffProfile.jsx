@@ -48,7 +48,7 @@ const StaffProfile = () => {
 
     try {
       const result = await authService.updateProfile(formData);
-      updateUser(result.user);
+      updateUser(result.user || result);
       setSelectedPicture(null);
       toast.success(t('Profile updated successfully'));
     } catch (error) {
@@ -80,7 +80,11 @@ const StaffProfile = () => {
     }
   };
 
-  const avatar = previewUrl || user?.profilePicture;
+  const avatar = previewUrl
+    || user?.profileImageUrl
+    || user?.profile_image_url
+    || user?.profilePicture
+    || user?.avatar;
 
   return (
     <section className="staff-profile">

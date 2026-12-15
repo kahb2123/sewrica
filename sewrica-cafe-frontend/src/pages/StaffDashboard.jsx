@@ -501,8 +501,11 @@ const StaffDashboard = () => {
       {!isTvMode && <div className="dashboard-header">
         <div className="header-left">
           <div className="staff-avatar-large">
-            {user?.profilePicture
-              ? <img src={resolveMediaUrl(user.profilePicture)} alt={`${user.name}'s profile`} />
+            {(user?.profileImageUrl || user?.profile_image_url || user?.profilePicture || user?.avatar)
+              ? <img
+                src={resolveMediaUrl(user.profileImageUrl || user.profile_image_url || user.profilePicture || user.avatar)}
+                alt={`${user.name}'s profile`}
+              />
               : getRoleIcon()}
           </div>
           <div className="staff-info">

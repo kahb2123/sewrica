@@ -66,21 +66,43 @@ api.interceptors.response.use(
 let permissionsRequest = null;
 let permissionsRequestToken = null;
 
+export const normalizeProfileUser = (user = {}) => {
+  const id = user.id || user._id;
+  const profileImageUrl = user.profileImageUrl
+    || user.profile_image_url
+    || user.profilePicture
+    || user.avatar
+    || '';
+
+  return {
+    ...user,
+    ...(id ? { _id: id, id } : {}),
+    profileImageUrl,
+    profile_image_url: profileImageUrl,
+    profilePicture: profileImageUrl,
+    avatar: profileImageUrl
+  };
+};
+
 // ========== AUTH SERVICES ==========
 export const authService = {
   register: async (userData) => {
     try {
       const response = await api.post('/auth/register', userData);
       if (response.data.token) {
-        const userData = {
+        const userData = normalizeProfileUser({
           _id: response.data._id,
           id: response.data._id,
           name: response.data.name,
           email: response.data.email,
           phone: response.data.phone,
-          profilePicture: response.data.profilePicture || '',
+          profileImageUrl: response.data.profileImageUrl
+            || response.data.profile_image_url
+            || response.data.profilePicture
+            || response.data.avatar
+            || '',
           role: response.data.role || 'customer'
-        };
+        });
         
         sessionStorage.setItem('token', response.data.token);
         sessionStorage.setItem('user', JSON.stringify(userData));
@@ -102,15 +124,19 @@ export const authService = {
       const response = await api.post('/auth/login', { email, password });
       
       if (response.data && response.data.token) {
-        const userData = {
+        const userData = normalizeProfileUser({
           _id: response.data._id,
           id: response.data._id,
           name: response.data.name,
           email: response.data.email,
           phone: response.data.phone,
-          profilePicture: response.data.profilePicture || '',
+          profileImageUrl: response.data.profileImageUrl
+            || response.data.profile_image_url
+            || response.data.profilePicture
+            || response.data.avatar
+            || '',
           role: response.data.role || 'customer'
-        };
+        });
         
         sessionStorage.setItem('token', response.data.token);
         sessionStorage.setItem('user', JSON.stringify(userData));

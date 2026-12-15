@@ -1,7 +1,13 @@
 // src/context/AuthContext.jsx
 /* eslint-disable react-refresh/only-export-components */
 import React, { createContext, useState, useContext, useEffect } from 'react';
-import { authService, ROLE_PERMISSIONS, ROLE_HIERARCHY, PAGE_ACCESS } from '../services/api';
+import {
+  authService,
+  normalizeProfileUser,
+  ROLE_PERMISSIONS,
+  ROLE_HIERARCHY,
+  PAGE_ACCESS
+} from '../services/api';
 
 const AuthContext = createContext();
 
@@ -51,9 +57,10 @@ export const AuthProvider = ({ children }) => {
 
       if (token && storedUser) {
         try {
-          const userData = JSON.parse(storedUser);
+          const userData = normalizeProfileUser(JSON.parse(storedUser));
           console.log('🔐 Auth Init - Loaded user:', userData);
           setUser(userData);
+          storage.setItem('user', JSON.stringify(userData));
         } catch (error) {
           console.error('Error parsing stored user:', error);
           storage.removeItem('user');
@@ -77,15 +84,15 @@ export const AuthProvider = ({ children }) => {
       
       if (data && data.success && data.token) {
         const userData = data.user || data;
-        const normalized = {
+        const normalized = normalizeProfileUser({
+          ...userData,
           _id: userData.id || userData._id,
           id: userData.id || userData._id,
           name: userData.name,
           email: userData.email,
           phone: userData.phone,
-          profilePicture: userData.profilePicture || '',
           role: userData.role || 'customer'
-        };
+        });
         
         console.log('🔐 Login - Normalized user:', normalized);
         console.log('🔐 Login - User role:', normalized.role);
@@ -115,9 +122,10 @@ export const AuthProvider = ({ children }) => {
   };
 
   const updateUser = (updates) => {
-    const updatedUser = { ...user, ...updates };
+    const updatedUser = normalizeProfileUser({ ...user, ...(updates?.user || updates) });
     storage.setItem('user', JSON.stringify(updatedUser));
     setUser(updatedUser);
+    return updatedUser;
   };
 
   // Helper functions with null checks

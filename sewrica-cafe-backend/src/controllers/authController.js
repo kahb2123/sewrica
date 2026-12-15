@@ -36,13 +36,9 @@ const registerUser = async (req, res) => {
     });
 
     if (user) {
+      const userResponse = User.serializeForResponse(user);
       res.status(201).json({
-        _id: user._id,
-        name: user.name,
-        email: user.email,
-        phone: user.phone,
-        role: user.role,
-        profileImageUrl: user.profileImageUrl || '',
+        ...userResponse,
         token: generateToken(user._id)
       });
     }
@@ -73,12 +69,7 @@ const loginUser = async (req, res) => {
     }
 
     res.json({
-      _id: user._id,
-      name: user.name,
-      email: user.email,
-      phone: user.phone,
-      role: user.role,
-      profileImageUrl: user.profileImageUrl || '',
+      ...User.serializeForResponse(user),
       token: generateToken(user._id)
     });
   } catch (error) {
@@ -94,14 +85,7 @@ const getUserProfile = async (req, res) => {
     const user = await User.findById(req.user._id);
     
     if (user) {
-      res.json({
-        _id: user._id,
-        name: user.name,
-        email: user.email,
-        phone: user.phone,
-        role: user.role,
-        profileImageUrl: user.profileImageUrl || ''
-      });
+      res.json(User.serializeForResponse(user));
     } else {
       res.status(404).json({ message: 'User not found' });
     }
@@ -142,29 +126,40 @@ const changeOwnPassword = async (req, res) => {
 
 const updateOwnProfileImage = async (req, res) => {
   try {
-    if (!req.file || !req.file.publicPath) {
-      return res.status(400).json({ message: 'Please select a profile image' });
+    const newProfileImage = req.file?.publicPath;
+    const { name, phone } = req.body || {};
+
+    if (phone !== undefined && !String(phone).trim()) {
+      if (newProfileImage) await deleteLocalFile(newProfileImage);
+      return res.status(400).json({ message: 'Phone number cannot be empty' });
     }
 
     const user = await User.findById(req.user._id);
     if (!user) {
-      await deleteLocalFile(req.file.publicPath);
+      if (newProfileImage) await deleteLocalFile(newProfileImage);
       return res.status(404).json({ message: 'User not found' });
     }
 
     const previousProfileImage = user.profileImageUrl;
-    user.profileImageUrl = req.file.publicPath;
+    if (typeof name === 'string' && name.trim()) user.name = name.trim();
+    if (phone !== undefined) user.phone = String(phone).trim();
+    if (newProfileImage) user.profileImageUrl = newProfileImage;
     try {
       await user.save();
     } catch (error) {
-      await deleteLocalFile(req.file.publicPath);
+      if (newProfileImage) await deleteLocalFile(newProfileImage);
       throw error;
     }
-    await deleteLocalFile(previousProfileImage);
+    if (newProfileImage && previousProfileImage !== newProfileImage) {
+      await deleteLocalFile(previousProfileImage);
+    }
+
+    const userResponse = User.serializeForResponse(user);
 
     return res.json({
       success: true,
-      profileImageUrl: user.profileImageUrl
+      user: userResponse,
+      ...userResponse
     });
   } catch (error) {
     console.error('Error updating profile image:', error);
@@ -213,15 +208,7 @@ const getUserPermissions = (req, res) => {
 
   res.json({
     success: true,
-    user: {
-      _id: user._id,
-      name: user.name,
-      email: user.email,
-      phone: user.phone,
-      role: user.role,
-      isActive: user.isActive,
-      profileImageUrl: user.profileImageUrl || '',
-    },
+    user: User.serializeForResponse(user),
     permissions: mergedPermissions,
     pageAccess: mergedPageAccess,
     roleHierarchy,

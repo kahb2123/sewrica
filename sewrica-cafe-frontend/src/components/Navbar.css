@@ -705,6 +705,13 @@ body.menu-open {
   color: var(--ethiopian-charcoal);
 }
 
+.user-avatar-image {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
 .user-name {
   max-width: 100px;
   overflow: hidden;

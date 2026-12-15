@@ -73,8 +73,7 @@ router.post('/staff', async (req, res) => {
       pageAccessOverrides: req.body.pageAccessOverrides || {}
     });
     
-    const staffResponse = staff.toObject();
-    delete staffResponse.password;
+    const staffResponse = User.serializeForResponse(staff);
     
     res.status(201).json({
       success: true,
@@ -98,6 +97,7 @@ router.get('/staff/:id/permissions', async (req, res) => {
     if (!staff) {
       return res.status(404).json({ success: false, message: 'Staff member not found' });
     }
+    const profileImage = User.serializeForResponse(staff);
     res.json({
       success: true,
       staff: {
@@ -105,6 +105,10 @@ router.get('/staff/:id/permissions', async (req, res) => {
         name: staff.name,
         email: staff.email,
         role: staff.role,
+        profileImageUrl: profileImage.profileImageUrl,
+        profile_image_url: profileImage.profile_image_url,
+        profilePicture: profileImage.profilePicture,
+        avatar: profileImage.avatar
       },
       extraPermissions: staff.extraPermissions || [],
       deniedPermissions: staff.deniedPermissions || [],
@@ -245,7 +249,7 @@ router.get('/staff', async (req, res) => {
     const staffWithCounts = staff.map((member) => {
       const counts = countsByRole[member.role]?.get(String(member._id));
       return {
-        ...member,
+        ...User.serializeForResponse(member),
         assignedOrders: counts?.assignedOrders || 0,
         completedOrders: counts?.completedOrders || 0
       };
@@ -740,7 +744,7 @@ router.put('/orders/:id', async (req, res) => {
 router.get('/users', async (req, res) => {
   try {
     const users = await User.find().select('-password').lean();
-    res.json(users);
+    res.json(users.map((user) => User.serializeForResponse(user)));
   } catch (error) {
     console.error('Users error:', error);
     res.status(500).json({ message: 'Server error' });
@@ -765,7 +769,7 @@ router.put('/users/:id/role', async (req, res) => {
     user.role = role;
     await user.save();
     
-    res.json({ message: 'User role updated', user });
+    res.json({ message: 'User role updated', user: User.serializeForResponse(user) });
   } catch (error) {
     console.error('Update role error:', error);
     res.status(500).json({ message: 'Server error' });

@@ -21,6 +21,7 @@ router.post('/register', registerUser);
 router.post('/login', loginUser);
 
 router.get('/profile', protect, getUserProfile);
+router.get('/me', protect, getUserProfile);
 router.put('/profile', protect, uploadSingleProfileImage(), updateUserProfile);
 router.put('/change-password', protect, changeUserPassword);
 router.get('/permissions', protect, getUserPermissions);

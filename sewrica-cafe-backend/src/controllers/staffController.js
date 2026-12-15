@@ -16,12 +16,12 @@ const getStaffByRole = async (req, res) => {
     const staff = await User.find({ 
       role: role,
       isActive: true 
-    }).select('name email phone');
+    }).select('name email phone profileImageUrl role isActive');
 
     res.json({
       success: true,
       count: staff.length,
-      staff
+      staff: staff.map((member) => User.serializeForResponse(member))
     });
   } catch (error) {
     console.error('Get staff error:', error);

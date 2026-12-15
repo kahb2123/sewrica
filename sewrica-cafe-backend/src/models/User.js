@@ -1,6 +1,6 @@
 const { createModel } = require('./mysqlModel');
 
-module.exports = createModel('User', {
+const User = createModel('User', {
   uniqueFields: ['email'],
   createdAtDefault: true,
   defaults: {
@@ -20,3 +20,27 @@ module.exports = createModel('User', {
     }
   }
 });
+
+User.serializeForResponse = (user) => {
+  if (!user) return null;
+
+  const source = typeof user.toObject === 'function' ? user.toObject() : { ...user };
+  const { password, ...safeUser } = source;
+  const profileImageUrl = source.profileImageUrl
+    || source.profile_image_url
+    || source.profilePicture
+    || source.avatar
+    || '';
+  const id = safeUser._id ?? safeUser.id;
+
+  return {
+    ...safeUser,
+    ...(id === undefined ? {} : { _id: id, id }),
+    profileImageUrl,
+    profile_image_url: profileImageUrl,
+    profilePicture: profileImageUrl,
+    avatar: profileImageUrl
+  };
+};
+
+module.exports = User;
