@@ -26,20 +26,21 @@ const createOrder = async (req, res) => {
   try {
     const {
       items,
-      customerInfo,
+      customerInfo: submittedCustomerInfo,
       paymentMethod,
       deliveryMethod,
       deliveryTime,
       specialInstructions
     } = req.body;
+    const customerInfo = submittedCustomerInfo
+      && typeof submittedCustomerInfo === 'object'
+      && !Array.isArray(submittedCustomerInfo)
+      ? submittedCustomerInfo
+      : {};
 
     // Validate required fields
     if (!items || !Array.isArray(items) || items.length === 0) {
       return res.status(400).json({ message: 'Order must contain at least one item' });
-    }
-
-    if (!customerInfo || (!customerInfo.name && deliveryMethod !== 'dine-in')) {
-      return res.status(400).json({ message: 'Customer information is required' });
     }
 
     if (!paymentMethod || !deliveryMethod) {
@@ -47,6 +48,15 @@ const createOrder = async (req, res) => {
     }
     if (!['delivery', 'pickup', 'dine-in'].includes(deliveryMethod)) {
       return res.status(400).json({ message: 'Select a valid order type' });
+    }
+    const customerPhone = typeof customerInfo.phone === 'string' ? customerInfo.phone.trim() : '';
+    const customerName = typeof customerInfo.name === 'string' ? customerInfo.name.trim() : '';
+    const deliveryBuilding = typeof customerInfo.building === 'string' ? customerInfo.building.trim() : '';
+    if (deliveryMethod === 'delivery' && !customerPhone) {
+      return res.status(400).json({ message: 'Phone number is required for delivery orders' });
+    }
+    if (deliveryMethod === 'delivery' && !deliveryBuilding) {
+      return res.status(400).json({ message: 'Building is required for delivery orders' });
     }
     const tableNumber = typeof customerInfo.tableNumber === 'string'
       ? customerInfo.tableNumber.trim()
@@ -128,8 +138,10 @@ const createOrder = async (req, res) => {
         guestAccessTokenHash: guestAccessToken
           ? hashGuestAccessToken(guestAccessToken)
           : undefined,
-        customerName: customerInfo.name || user?.name || 'Dine-in customer',
-        customerPhone: customerInfo.phone || '',
+        customerName: customerName || user?.name || (
+          deliveryMethod === 'dine-in' ? 'Dine-in customer' : 'Guest'
+        ),
+        customerPhone,
         customerEmail: customerInfo.email || user?.email || '',
         tableNumber: deliveryMethod === 'dine-in' ? tableNumber : '',
         items: orderItems,
@@ -141,7 +153,7 @@ const createOrder = async (req, res) => {
         deliveryAddress: deliveryMethod === 'delivery' ? {
           street: customerInfo.address || customerInfo.area || '',
           area: customerInfo.area || '',
-          building: customerInfo.building || '',
+          building: deliveryBuilding,
           floor: customerInfo.floor || '',
           city: customerInfo.city || '',
           additionalInfo: customerInfo.additionalInfo || ''

@@ -183,6 +183,7 @@ const Cart = () => {
       [name]: value
     });
     if (name === 'deliveryMethod') {
+      setFormErrors({});
       window.dispatchEvent(new CustomEvent('deliveryMethodUpdated', { detail: value }));
     }
     
@@ -196,17 +197,19 @@ const Cart = () => {
 
   const validateForm = () => {
     const errors = {};
-    
-    if (customerInfo.deliveryMethod !== 'dine-in' && !customerInfo.name.trim()) {
-      errors.name = t('Name is required');
-    }
 
     if (customerInfo.deliveryMethod === 'dine-in' && !customerInfo.tableNumber.trim()) {
       errors.tableNumber = t('Table number is required');
     }
-    
-    if (customerInfo.phone.trim() && !/^\+?[0-9]{10,15}$/.test(customerInfo.phone.replace(/\s/g, ''))) {
+
+    if (customerInfo.deliveryMethod === 'delivery' && !customerInfo.phone.trim()) {
+      errors.phone = t('Phone number is required for delivery');
+    } else if (customerInfo.phone.trim() && !/^\+?[0-9]{10,15}$/.test(customerInfo.phone.replace(/\s/g, ''))) {
       errors.phone = t('Invalid phone number');
+    }
+
+    if (customerInfo.deliveryMethod === 'delivery' && !customerInfo.building.trim()) {
+      errors.building = t('Building is required for delivery');
     }
     
     // Validate card payment
@@ -643,7 +646,7 @@ const Cart = () => {
                   {customerInfo.deliveryMethod !== 'dine-in' && (
                     <div className="form-group">
                       <label>
-                        <FaUser /> {t('Full Name *')}
+                        <FaUser /> {t('Full Name')}
                       </label>
                       <input
                         type="text"
@@ -652,7 +655,6 @@ const Cart = () => {
                         onChange={handleInputChange}
                         className={formErrors.name ? 'error' : ''}
                         placeholder={t('Enter your full name')}
-                        required
                       />
                       {formErrors.name && <span className="error-message">{formErrors.name}</span>}
                     </div>
@@ -679,7 +681,7 @@ const Cart = () => {
                   <div className="form-row">
                     <div className="form-group">
                       <label>
-                        <FaPhone /> {t('Phone Number *')}
+                        <FaPhone /> {t(customerInfo.deliveryMethod === 'delivery' ? 'Phone Number *' : 'Phone Number')}
                       </label>
                       <input
                         type="tel"
@@ -688,7 +690,7 @@ const Cart = () => {
                         onChange={handleInputChange}
                         className={formErrors.phone ? 'error' : ''}
                         placeholder="+251 911 234 567"
-                        required
+                        required={customerInfo.deliveryMethod === 'delivery'}
                       />
                       {formErrors.phone && <span className="error-message">{formErrors.phone}</span>}
                     </div>
@@ -719,14 +721,13 @@ const Cart = () => {
                     
                     <div className="form-row">
                       <div className="form-group">
-                        <label>{t('Area *')}</label>
+                        <label>{t('Area')}</label>
                         <input
                           type="text"
                           name="area"
                           value={customerInfo.area}
                           onChange={handleInputChange}
                           placeholder={t('e.g., Megenagna')}
-                          required
                         />
                       </div>
                       <div className="form-group">
@@ -736,33 +737,33 @@ const Cart = () => {
                           name="building"
                           value={customerInfo.building}
                           onChange={handleInputChange}
+                          className={formErrors.building ? 'error' : ''}
                           placeholder={t('Building name')}
                           required
                         />
+                        {formErrors.building && <span className="error-message">{formErrors.building}</span>}
                       </div>
                     </div>
 
                     <div className="form-row">
                       <div className="form-group">
-                        <label>{t('Floor/Office *')}</label>
+                        <label>{t('Floor/Office')}</label>
                         <input
                           type="text"
                           name="floor"
                           value={customerInfo.floor}
                           onChange={handleInputChange}
                           placeholder={t('e.g., 2nd Floor')}
-                          required
                         />
                       </div>
                       <div className="form-group">
-                        <label>{t('City *')}</label>
+                        <label>{t('City')}</label>
                         <input
                           type="text"
                           name="city"
                           value={customerInfo.city}
                           onChange={handleInputChange}
                           placeholder={t('Addis Ababa')}
-                          required
                         />
                       </div>
                     </div>
