@@ -432,7 +432,7 @@ const Cart = () => {
               <Link to="/menu" className="btn-primary">
                 <MdRestaurantMenu /> {t('Browse Menu')}
               </Link>
-              <Link to="/" className="btn-secondary">
+              <Link to="/home" className="btn-secondary">
                 <FaArrowLeft /> {t('Go Home')}
               </Link>
             </div>

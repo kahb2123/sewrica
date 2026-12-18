@@ -80,7 +80,9 @@ const Navbar = () => {
   };
 
   const isActive = (path) => {
-    return location.pathname === path ? 'active' : '';
+    const isMenuRoute = path === '/menu'
+      && (location.pathname === '/' || location.pathname === '/menu');
+    return location.pathname === path || isMenuRoute ? 'active' : '';
   };
 
   // Helper to check if user is staff
@@ -136,7 +138,7 @@ const Navbar = () => {
           {/* Desktop Navigation - Centered */}
           <ul className="nav-menu-desktop">
             <li className="nav-item">
-              <Link to="/" className={`nav-link ${isActive('/')}`}>
+              <Link to="/home" className={`nav-link ${isActive('/home')}`}>
                 {t('Home')}
               </Link>
             </li>
@@ -212,17 +214,17 @@ const Navbar = () => {
         <div className={`mobile-menu-overlay ${isOpen ? 'active' : ''}`}>
           <ul className="nav-menu-mobile">
             <li className="mobile-nav-item" style={{ '--i': 1 }}>
-              <Link to="/" className="mobile-nav-link" onClick={closeMenu}>
+              <Link to="/home" className={`mobile-nav-link ${isActive('/home')}`} onClick={closeMenu}>
                 {t('Home')}
               </Link>
             </li>
             <li className="mobile-nav-item" style={{ '--i': 2 }}>
-              <Link to="/menu" className="mobile-nav-link" onClick={closeMenu}>
+              <Link to="/menu" className={`mobile-nav-link ${isActive('/menu')}`} onClick={closeMenu}>
                 {t('Menu')}
               </Link>
             </li>
             <li className="mobile-nav-item" style={{ '--i': 3 }}>
-              <Link to="/contact" className="mobile-nav-link" onClick={closeMenu}>
+              <Link to="/contact" className={`mobile-nav-link ${isActive('/contact')}`} onClick={closeMenu}>
                 {t('Contact')}
               </Link>
             </li>

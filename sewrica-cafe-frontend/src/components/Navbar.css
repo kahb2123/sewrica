@@ -370,6 +370,12 @@
   padding-left: 10px;
 }
 
+.mobile-nav-link.active {
+  color: var(--ethiopian-gold);
+  font-weight: 600;
+  border-bottom-color: var(--ethiopian-gold);
+}
+
 .mobile-menu-address {
   position: absolute;
   bottom: 0;

@@ -1,6 +1,6 @@
 // src/App.jsx
 import React, { useLayoutEffect } from 'react';
-import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { Routes, Route, useLocation } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import './themes/sewrica-theme.css';
@@ -17,6 +17,7 @@ import PrivateRoute from './components/PrivateRoute';
 import StaffPrivateRoute from './components/StaffPrivateRoute';
 
 // Import pages
+import Home from './pages/Home';
 import Menu from './pages/Menu';
 import Cart from './pages/Cart';
 import PaymentConfirmation from './pages/PaymentConfirmation';
@@ -68,8 +69,9 @@ function App() {
             <main className="main-content">
               <Routes>
                 {/* Public Routes */}
-                <Route path="/" element={<Navigate to="/menu" replace />} />
+                <Route path="/" element={<Menu />} />
                 <Route path="/menu" element={<Menu />} />
+                <Route path="/home" element={<Home />} />
                 <Route path="/cart" element={
                   <StripeProvider>
                     <Cart />
