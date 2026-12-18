@@ -270,6 +270,20 @@ const renderContent = () => {
       )}
 
       <div className="admin-content">
+        {!isTvMode && (
+          <header className="admin-page-header">
+            <div className="admin-page-header-brand">
+              <img src="/images/sewrica-logo.jpg" alt="" />
+              <div>
+                <span className="admin-page-header-title">SEWRICA</span>
+                <span className="admin-page-header-subtitle">{t('Admin Panel')}</span>
+              </div>
+            </div>
+            <span className="admin-page-header-welcome">
+              {t('Welcome')}, {user?.name || 'Admin'}
+            </span>
+          </header>
+        )}
         {renderContent()}
       </div>
     </div>
