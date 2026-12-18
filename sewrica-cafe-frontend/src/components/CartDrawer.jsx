@@ -165,7 +165,7 @@ const CartDrawer = () => {
             onClick={openCheckout}
             disabled={cartCount === 0}
           >
-            {t('Fast guest checkout')}
+            {t('Checkout')}
           </button>
           <p className="cart-drawer-guest-note">{t('No account needed to place your order')}</p>
         </div>
