@@ -345,6 +345,34 @@
   }
 }
 
+@media (max-width: 380px) {
+  .floating-cart-bar {
+    width: calc(100% - 16px);
+    padding: 8px;
+    gap: 8px;
+  }
+
+  .floating-cart-summary {
+    gap: 6px;
+    flex-shrink: 0;
+    font-size: 0.75rem;
+  }
+
+  .floating-cart-summary span,
+  .floating-cart-summary strong {
+    white-space: nowrap;
+  }
+
+  .floating-cart-summary strong {
+    font-size: 0.78rem;
+  }
+
+  .floating-cart-cta {
+    padding: 10px 9px;
+    font-size: 0.78rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .floating-cart-bar,
   .cart-drawer,

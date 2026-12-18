@@ -264,33 +264,6 @@
   transform: translateY(-2px);
 }
 
-.cart-icon-nav {
-  position: relative;
-}
-
-.cart-icon-nav {
-  padding: 0;
-  font: inherit;
-}
-
-.cart-badge-nav {
-  position: absolute;
-  top: -5px;
-  right: -5px;
-  background: var(--ethiopian-red);
-  color: white;
-  font-size: 0.7rem;
-  font-weight: 600;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 2px solid var(--ethiopian-cream);
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
-}
-
 .admin-link {
   background: var(--ethiopian-gold);
   color: var(--ethiopian-charcoal);
@@ -634,11 +607,6 @@
     display: none;
   }
 
-  .cart-badge-nav {
-    width: 18px;
-    height: 18px;
-    font-size: 0.6rem;
-  }
 }
 
 /* Desktop hover effects */

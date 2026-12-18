@@ -5,21 +5,19 @@ import {
   FaTimes, FaPlus, FaMinus, FaHamburger, 
   FaBreadSlice, FaPepperHot, FaUtensils, FaCoffee,
   FaGlassWhiskey, FaCheck, FaRegClock, FaExclamationTriangle,
-  FaTruck, FaStore, FaCheckCircle, FaArrowRight
+  FaTruck, FaStore, FaCheckCircle
 } from 'react-icons/fa';
 import { GiMeat, GiBowlOfRice, GiChickenLeg } from 'react-icons/gi';
 import { MdLocalPizza } from 'react-icons/md';
 import { IoFastFoodOutline } from 'react-icons/io5';
 import { RiTakeawayLine, RiRestaurantLine } from 'react-icons/ri';
 import { LuClock as Clock, LuFlame as Flame } from 'react-icons/lu';
-import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { menuService, resolveMediaUrl } from '../services/api';
 import LoadingSpinner from '../components/LoadingSpinner';
 import Pagination from '../components/Pagination';
 import usePagination from '../hooks/usePagination';
 import { useLanguage } from '../context/useLanguage';
-import { useCartCount } from '../hooks/useCartCount';
 import './Menu.css';
 
 const readCartQuantities = () => {
@@ -38,7 +36,6 @@ const readCartQuantities = () => {
 
 const Menu = () => {
   const { language, t } = useLanguage();
-  const { cartCount, cartTotal } = useCartCount();
   const [menuItems, setMenuItems] = useState([]);
   const [filteredItems, setFilteredItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -746,23 +743,6 @@ const Menu = () => {
           />
         </div>
       </section>
-
-      {/* Floating Cart Bar - Mobile */}
-      {cartCount > 0 && (
-        <div className="floating-cart-bar">
-          <div className="floating-cart-content">
-            <div className="floating-cart-info">
-              <FaShoppingCart className="floating-cart-icon" />
-              <span>
-                {cartCount} {cartCount === 1 ? t('item') : t('items')} | ETB {cartTotal.toFixed(2)}
-              </span>
-            </div>
-            <Link to="/cart" className="floating-cart-btn">
-              {t('View Cart')} <FaArrowRight />
-            </Link>
-          </div>
-        </div>
-      )}
 
       {/* Item Details Modal */}
       {showModal && selectedItem && (

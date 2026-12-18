@@ -13,7 +13,6 @@ import './Navbar.css';
 
 const Navbar = () => {
   const [isOpen, setIsOpen] = useState(false);
-  const [cartCount, setCartCount] = useState(0);
   const [scrolled, setScrolled] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
@@ -40,48 +39,6 @@ const Navbar = () => {
   );
 
   useEffect(() => {
-    // Load cart count from localStorage
-    const updateCartCount = () => {
-      try {
-        const cart = localStorage.getItem('cart');
-        if (cart) {
-          const parsedCart = JSON.parse(cart);
-          if (Array.isArray(parsedCart)) {
-            const count = parsedCart.reduce((total, item) => {
-              return total + (item?.quantity || 1);
-            }, 0);
-            setCartCount(count);
-          } else {
-            setCartCount(0);
-          }
-        } else {
-          setCartCount(0);
-        }
-      } catch (error) {
-        console.error('Error reading cart:', error);
-        setCartCount(0);
-      }
-    };
-
-    updateCartCount();
-
-    // Listen for storage events (for multi-tab support)
-    const handleStorageChange = (e) => {
-      if (e.key === 'cart') {
-        updateCartCount();
-      }
-    };
-
-    window.addEventListener('storage', handleStorageChange);
-
-    // Custom event for cart updates (for same-tab updates)
-    const handleCartUpdate = () => {
-      updateCartCount();
-    };
-
-    window.addEventListener('cartUpdated', handleCartUpdate);
-
-    // Scroll effect
     const handleScroll = () => {
       setScrolled(window.scrollY > 50);
     };
@@ -89,8 +46,6 @@ const Navbar = () => {
     window.addEventListener('scroll', handleScroll);
 
     return () => {
-      window.removeEventListener('storage', handleStorageChange);
-      window.removeEventListener('cartUpdated', handleCartUpdate);
       window.removeEventListener('scroll', handleScroll);
     };
   }, []);
@@ -122,10 +77,6 @@ const Navbar = () => {
   const closeMenu = () => {
     setIsOpen(false);
     document.body.style.overflow = 'unset';
-  };
-
-  const openCartDrawer = () => {
-    window.dispatchEvent(new Event('openCartDrawer'));
   };
 
   const isActive = (path) => {
@@ -204,11 +155,6 @@ const Navbar = () => {
           {/* Right Side Icons */}
           <div className="nav-right">
             {languageSelector('language-selector desktop-language-selector')}
-            {/* Cart Icon */}
-            <button type="button" onClick={openCartDrawer} className="nav-icon cart-icon-nav" title={t('Shopping Cart')} aria-label={t('Shopping Cart')}>
-              <FaShoppingCart />
-              {cartCount > 0 && <span className="cart-badge-nav">{cartCount}</span>}
-            </button>
 
             {/* User Menu */}
             {user ? (
@@ -310,20 +256,14 @@ const Navbar = () => {
               </li>
             )}
             
-            <li className="mobile-nav-item" style={{ '--i': 7 }}>
-              <button type="button" className="mobile-nav-link" onClick={() => { closeMenu(); openCartDrawer(); }}>
-                {t('Cart')} {cartCount > 0 && `(${cartCount})`}
-              </button>
-            </li>
-            
             {!user && (
               <>
-                <li className="mobile-nav-item" style={{ '--i': 8 }}>
+                <li className="mobile-nav-item" style={{ '--i': 7 }}>
                   <Link to="/login" className="mobile-nav-link" onClick={closeMenu}>
                     {t('Customer Login')}
                   </Link>
                 </li>
-                <li className="mobile-nav-item" style={{ '--i': 9 }}>
+                <li className="mobile-nav-item" style={{ '--i': 8 }}>
                   <Link to="/staff/login" className="mobile-nav-link" onClick={closeMenu}>
                     👨‍🍳 {t('Staff Login')}
                   </Link>
@@ -332,7 +272,7 @@ const Navbar = () => {
             )}
             
             {user && (
-              <li className="mobile-nav-item" style={{ '--i': 10 }}>
+              <li className="mobile-nav-item" style={{ '--i': 9 }}>
                 <button onClick={handleLogout} className="mobile-nav-link logout-mobile">
                   {t('Logout')}
                 </button>
