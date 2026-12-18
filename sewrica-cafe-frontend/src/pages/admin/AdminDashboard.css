@@ -573,12 +573,12 @@
   .admin-content {
     margin-left: 0;
     padding: 1rem;
-    padding-top: 4rem;
+    padding-top: 0;
     width: 100%;
   }
 
   .admin-page-header {
-    margin: -4rem -1rem 24px;
+    margin: 0 -1rem 24px;
     padding: 8px 12px 8px 68px;
     min-height: 58px;
   }
@@ -672,11 +672,11 @@
 @media (max-width: 480px) {
   .admin-content {
     padding: 0.75rem;
-    padding-top: 3.5rem;
+    padding-top: 0;
   }
 
   .admin-page-header {
-    margin: -3.5rem -0.75rem 20px;
+    margin: 0 -0.75rem 20px;
     min-height: 54px;
     padding: 6px 10px 6px 68px;
   }
@@ -732,7 +732,7 @@
 @media (max-width: 360px) {
   .admin-content {
     padding: 0.5rem;
-    padding-top: 3rem;
+    padding-top: 0;
   }
   
   .page-title {
@@ -749,7 +749,7 @@
 /* Landscape orientation on mobile */
 @media (max-width: 768px) and (orientation: landscape) {
   .admin-content {
-    padding-top: 3rem;
+    padding-top: 0;
   }
   
   .table-responsive {
