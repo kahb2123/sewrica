@@ -8,6 +8,11 @@
   position: relative;
 }
 
+.admin-dashboard:not(.tv-mode) {
+  height: 100vh;
+  overflow: hidden;
+}
+
 /* Mobile Menu Toggle Button */
 .mobile-menu-toggle {
   display: none;
@@ -39,6 +44,7 @@
   padding: 30px;
   background: #f8f9fa;
   min-height: 100vh;
+  height: 100vh;
   transition: margin-left 0.3s ease;
   -webkit-overflow-scrolling: touch;
   overflow-y: auto;
