@@ -49,6 +49,7 @@ function ScrollToTop() {
 function App() {
   const location = useLocation();
   const { t } = useLanguage();
+  const isAdminPage = location.pathname.startsWith('/admin');
   const isKitchenTvMode = (location.pathname.startsWith('/admin') || location.pathname.startsWith('/staff'))
     && new URLSearchParams(location.search).get('mode') === 'tv';
 
@@ -114,7 +115,7 @@ function App() {
                 <Route path="*" element={<div className="not-found">{t('Page Not Found')}</div>} />
               </Routes>
             </main>
-            {!isKitchenTvMode && <Footer />}
+            {!isKitchenTvMode && !isAdminPage && <Footer />}
           </div>
         </SocketProvider>
       </AuthProvider>
