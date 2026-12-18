@@ -7,7 +7,6 @@ import {
 import { toast } from 'react-toastify';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/useLanguage';
-import { useCartCount } from '../hooks/useCartCount';
 import { resolveMediaUrl } from '../services/api';
 import './Navbar.css';
 
@@ -17,7 +16,6 @@ const Navbar = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, logout } = useAuth();
-  const { cartCount } = useCartCount();
   const { language, setLanguage, t, languages } = useLanguage();
   const profileImage = user?.profileImageUrl
     || user?.profile_image_url
@@ -142,16 +140,6 @@ const Navbar = () => {
           {/* Right Side Icons */}
           <div className="nav-right">
             {languageSelector('language-selector desktop-language-selector')}
-
-            <button
-              type="button"
-              className="nav-icon cart-icon-nav"
-              onClick={() => window.dispatchEvent(new Event('openCartDrawer'))}
-              aria-label={`${t('Your Cart')}: ${cartCount} ${t('items')}`}
-            >
-              <FaShoppingCart />
-              {cartCount > 0 && <span className="cart-count-badge">{cartCount}</span>}
-            </button>
 
             {/* User Menu */}
             {user ? (
