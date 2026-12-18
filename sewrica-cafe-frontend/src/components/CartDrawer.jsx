@@ -13,7 +13,9 @@ const CartDrawer = () => {
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
   const [deliveryMethod, setDeliveryMethod] = useState(location.state?.deliveryMethod || 'delivery');
-  const isMenuPage = location.pathname === '/menu';
+  const isMenuPage =
+    location.pathname === '/'
+    || location.pathname === '/menu';
 
   useEffect(() => {
     const openDrawer = () => setIsOpen(true);
