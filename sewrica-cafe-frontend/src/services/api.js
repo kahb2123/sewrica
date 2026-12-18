@@ -119,9 +119,13 @@ export const authService = {
     }
   },
 
-  login: async (email, password) => {
+  login: async (email, password, portal) => {
     try {
-      const response = await api.post('/auth/login', { email, password });
+      const response = await api.post('/auth/login', {
+        email,
+        password,
+        ...(portal ? { portal } : {})
+      });
       
       if (response.data && response.data.token) {
         const userData = normalizeProfileUser({

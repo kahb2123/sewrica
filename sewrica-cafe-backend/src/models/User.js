@@ -15,7 +15,7 @@ const User = createModel('User', {
     if (!user.name || !user.email || !user.password || !user.phone) {
       throw new Error('Name, email, password, and phone are required');
     }
-    if (!['customer', 'admin', 'cashier', 'cook', 'delivery', 'waiter', 'supply_chain'].includes(user.role)) {
+    if (!['customer', 'admin', 'cashier', 'cook', 'chef', 'delivery', 'waiter', 'supply_chain'].includes(user.role)) {
       throw new Error('Invalid user role');
     }
   }

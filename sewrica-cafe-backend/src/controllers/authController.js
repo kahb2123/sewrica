@@ -52,7 +52,7 @@ const registerUser = async (req, res) => {
 // @access  Public
 const loginUser = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password, portal } = req.body;
 
     // Find user by email (include password field)
     const user = await User.findOne({ email }).select('+password');
@@ -66,6 +66,14 @@ const loginUser = async (req, res) => {
 
     if (!isPasswordMatch) {
       return res.status(401).json({ message: 'Invalid email or password' });
+    }
+
+    if (portal === 'staff' && user.role === 'customer') {
+      return res.status(403).json({ message: 'This account cannot use the staff portal' });
+    }
+
+    if (portal === 'customer' && user.role !== 'customer') {
+      return res.status(403).json({ message: 'Staff accounts must use the staff portal' });
     }
 
     res.json({
