@@ -122,12 +122,12 @@ const AdminDashboard = () => {
     }
     
     console.log('✅ Admin access granted');
-    if (isTvMode) {
+    if (isTvMode || getAdminTabFromSearch(location.search) !== 'overview') {
       setLoading(false);
       return;
     }
     fetchDashboardStats();
-  }, [user, isAuthenticated, navigate, isTvMode, hasAdminDashboardAccess]);
+  }, [user, isAuthenticated, navigate, isTvMode, hasAdminDashboardAccess, location.search]);
 
   const handleMenuClick = (tab) => {
     if (tab !== activeTab) {

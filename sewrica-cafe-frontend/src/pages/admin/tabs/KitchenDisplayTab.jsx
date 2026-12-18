@@ -165,6 +165,7 @@ const KitchenDisplayTab = ({ readOnly = false, tvMode = false }) => {
 
   useEffect(() => {
     loadOrders();
+    if (!canAssignStaff) return;
     staffService
       .getStaffByRole('cook')
       .then((response) => setChefs(response?.staff || []))
@@ -177,7 +178,7 @@ const KitchenDisplayTab = ({ readOnly = false, tvMode = false }) => {
       .getStaffByRole('waiter')
       .then((response) => setWaiters(response?.staff || []))
       .catch((error) => console.error('Kitchen: failed to load waiters', error));
-  }, [loadOrders]);
+  }, [loadOrders, canAssignStaff]);
 
   useEffect(() => {
     const interval = setInterval(() => loadOrders(false), KITCHEN_REFRESH_INTERVAL_MS);
