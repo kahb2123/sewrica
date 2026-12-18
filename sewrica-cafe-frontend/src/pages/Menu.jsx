@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
   FaClock, FaStar, FaStarHalfAlt, FaRegStar, 
-  FaLeaf, FaSearch, FaFilter, FaShoppingCart,
+  FaLeaf, FaSearch, FaShoppingCart,
   FaTimes, FaPlus, FaMinus, FaHamburger, 
   FaBreadSlice, FaPepperHot, FaUtensils, FaCoffee,
   FaGlassWhiskey, FaCheck, FaRegClock, FaExclamationTriangle,
@@ -48,22 +48,13 @@ const Menu = () => {
   const [quantity, setQuantity] = useState(1);
   const [specialInstructions, setSpecialInstructions] = useState('');
   const [cartQuantities, setCartQuantities] = useState({});
-  const [showFilters, setShowFilters] = useState(false);
   const [categories, setCategories] = useState([]);
-  const [filters, setFilters] = useState({
-    vegetarian: false,
-    spicy: false,
-    signature: false,
-    availableOnly: true,
-    minPrice: '',
-    maxPrice: ''
-  });
   const [imageErrors, setImageErrors] = useState({});
   const [apiError, setApiError] = useState(false);
   const menuPagination = usePagination(
     filteredItems,
     10,
-    `${activeCategory}|${searchTerm}|${JSON.stringify(filters)}`
+    `${activeCategory}|${searchTerm}`
   );
   const displayedCategories = [...new Set([...categories, 'soft-drinks', 'hot-drinks'])];
   const getLocalizedItemName = (item) => (
@@ -90,7 +81,7 @@ const Menu = () => {
   // Reset image errors when filters change
   useEffect(() => {
     setImageErrors({});
-  }, [activeCategory, searchTerm, filters]);
+  }, [activeCategory, searchTerm]);
 
   // Keep per-item cart quantities in sync for the card steppers
   useEffect(() => {
@@ -107,7 +98,10 @@ const Menu = () => {
     try {
       console.log('Fetching menu items...');
       // Pass any active filters to the API
-      const response = await menuService.getAllItems({ ...filters, includeUnavailable: true });
+      const response = await menuService.getAllItems({
+        availableOnly: true,
+        includeUnavailable: true
+      });
       console.log('API Response:', response);
       
       // Handle the response structure from your API
@@ -193,7 +187,7 @@ const Menu = () => {
     if (menuItems.length > 0) {
       filterItems();
     }
-  }, [activeCategory, searchTerm, filters, menuItems]);
+  }, [activeCategory, searchTerm, menuItems]);
 
   const filterItems = () => {
     let filtered = [...menuItems];
@@ -213,32 +207,7 @@ const Menu = () => {
       );
     }
 
-    // Filter by vegetarian
-    if (filters.vegetarian) {
-      filtered = filtered.filter(item => item.isVegetarian);
-    }
-
-    // Filter by spicy
-    if (filters.spicy) {
-      filtered = filtered.filter(item => item.isSpicy);
-    }
-
-    // Filter by signature
-    if (filters.signature) {
-      filtered = filtered.filter(item => item.isSignature);
-    }
-
-    if (filters.availableOnly) {
-      filtered = filtered.filter(item => item.isAvailable);
-    }
-
-    // Filter by price range
-    if (filters.minPrice) {
-      filtered = filtered.filter(item => item.price >= Number(filters.minPrice));
-    }
-    if (filters.maxPrice) {
-      filtered = filtered.filter(item => item.price <= Number(filters.maxPrice));
-    }
+    filtered = filtered.filter(item => item.isAvailable);
 
     // With "All" selected and no search, show signature/prepared dishes first
     // and bottled water/beverages last (stable sort keeps menu order within each group).
@@ -517,94 +486,7 @@ const Menu = () => {
               </div>
             </div>
 
-            {/* Filters Toggle */}
-            <div className="filters-toggle-wrapper">
-              <button 
-                className={`filter-toggle ${showFilters ? 'active' : ''}`}
-                onClick={() => setShowFilters(!showFilters)}
-              >
-                <FaFilter /> {t('Filters')}
-              </button>
-            </div>
           </div>
-
-          {showFilters && (
-            <div className="filter-panel">
-              <h4 className="filter-title">{t('Filter Options')}</h4>
-              
-              <div className="filter-row">
-                <label className="filter-checkbox">
-                  <input
-                    type="checkbox"
-                    checked={filters.vegetarian}
-                    onChange={(e) => setFilters({...filters, vegetarian: e.target.checked})}
-                  />
-                  <FaLeaf className="filter-icon" /> {t('Vegetarian')}
-                </label>
-                
-                <label className="filter-checkbox">
-                  <input
-                    type="checkbox"
-                    checked={filters.spicy}
-                    onChange={(e) => setFilters({...filters, spicy: e.target.checked})}
-                  />
-                  <FaPepperHot className="filter-icon" /> {t('Spicy')}
-                </label>
-                
-                <label className="filter-checkbox">
-                  <input
-                    type="checkbox"
-                    checked={filters.signature}
-                    onChange={(e) => setFilters({...filters, signature: e.target.checked})}
-                  />
-                  <FaStar className="filter-icon" /> {t('Signature')}
-                </label>
-                <label className="filter-checkbox">
-                  <input
-                    type="checkbox"
-                    checked={filters.availableOnly}
-                    onChange={(e) => setFilters({...filters, availableOnly: e.target.checked})}
-                  />
-                  <FaCheck className="filter-icon" /> {t('Available only')}
-                </label>
-              </div>
-              
-              <div className="filter-row price-range">
-                <div className="price-inputs">
-                  <input
-                    type="number"
-                    placeholder={t('Min Price (ETB)')}
-                    value={filters.minPrice}
-                    onChange={(e) => setFilters({...filters, minPrice: e.target.value})}
-                  />
-                  <span>{t('to')}</span>
-                  <input
-                    type="number"
-                    placeholder={t('Max Price (ETB)')}
-                    value={filters.maxPrice}
-                    onChange={(e) => setFilters({...filters, maxPrice: e.target.value})}
-                  />
-                </div>
-              </div>
-              
-              <button 
-                className="clear-filters"
-                onClick={() => {
-                  setFilters({
-                    vegetarian: false,
-                    spicy: false,
-                    signature: false,
-                    availableOnly: true,
-                    minPrice: '',
-                    maxPrice: ''
-                  });
-                  setSearchTerm('');
-                }}
-              >
-                {t('Clear Filters')}
-              </button>
-            </div>
-          )}
         </div>
       </section>
 
