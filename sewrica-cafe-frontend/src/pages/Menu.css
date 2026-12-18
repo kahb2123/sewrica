@@ -3797,6 +3797,33 @@
   color: var(--primary-dark);
 }
 
+.menu-card.menu-card--active,
+.menu-card.menu-card--active:hover {
+  border-color: rgba(20, 77, 70, 0.48);
+  box-shadow: 0 8px 24px rgba(20, 77, 70, 0.12);
+}
+
+.menu-card--active .card-quantity-stepper {
+  border-color: #144D46;
+  background: #144D46;
+}
+
+.menu-card--active .card-qty-btn {
+  border-color: rgba(250, 246, 235, 0.45);
+  background: #144D46;
+  color: #FAF6EB;
+}
+
+.menu-card--active .card-qty-btn:hover:not(:disabled) {
+  border-color: #EAB308;
+  background: #EAB308;
+  color: #144D46;
+}
+
+.menu-card--active .card-qty-value {
+  color: #FAF6EB;
+}
+
 /* Uniform, centered modal stat boxes (PRICE / PREP TIME / SPICE LEVEL) */
 .menu-page .modal-info-cards {
   align-items: stretch;

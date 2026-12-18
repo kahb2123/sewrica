@@ -631,7 +631,11 @@ const Menu = () => {
           ) : (
             <div className="menu-grid">
               {menuPagination.pageItems.map(item => (
-                <div key={item._id} className="menu-card" onClick={() => handleItemClick(item)}>
+                <div
+                  key={item._id}
+                  className={`menu-card ${cartQuantities[item._id] ? 'menu-card--active' : ''}`}
+                  onClick={() => handleItemClick(item)}
+                >
                   <div className="menu-card-image">
                     {!imageErrors[item._id] && item.image ? (
                       <img 

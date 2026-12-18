@@ -268,6 +268,11 @@
   position: relative;
 }
 
+.cart-icon-nav {
+  padding: 0;
+  font: inherit;
+}
+
 .cart-badge-nav {
   position: absolute;
   top: -5px;
@@ -377,6 +382,13 @@
   border-bottom: 2px solid rgba(212, 175, 55, 0.2);
   transition: all 0.3s ease;
   font-family: 'Playfair Display', serif;
+}
+
+.mobile-nav-item > button.mobile-nav-link {
+  width: 100%;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
 }
 
 .mobile-nav-link:hover {

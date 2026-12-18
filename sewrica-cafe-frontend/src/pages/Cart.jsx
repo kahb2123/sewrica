@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useStripe, useElements, CardElement } from '@stripe/react-stripe-js';
 import { 
   FaShoppingCart, FaTrash, FaPlus, FaMinus, 
@@ -21,6 +21,7 @@ import './Cart.css';
 
 const Cart = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
   const { language, t } = useLanguage();
   const { cartCount: _cartCount, cartTotal: _cartTotal, cartItems: _hookCartItems, refreshCart: _refreshCart } = useCartCount();
@@ -42,7 +43,7 @@ const Cart = () => {
     floor: '2nd Floor',
     additionalInfo: '',
     tableNumber: '',
-    deliveryMethod: 'delivery',
+    deliveryMethod: location.state?.deliveryMethod || 'delivery',
     paymentMethod: 'cash',
     deliveryTime: 'asap'
   });
@@ -76,6 +77,29 @@ const Cart = () => {
 
   useEffect(() => {
     loadCartItems();
+  }, []);
+
+  useEffect(() => {
+    const syncCartItems = () => {
+      try {
+        setCartItems(JSON.parse(localStorage.getItem('cart')) || []);
+      } catch (error) {
+        console.error('Error syncing cart:', error);
+        setCartItems([]);
+      }
+    };
+
+    window.addEventListener('cartUpdated', syncCartItems);
+    return () => window.removeEventListener('cartUpdated', syncCartItems);
+  }, []);
+
+  useEffect(() => {
+    const syncDeliveryMethod = (event) => {
+      setCustomerInfo((previous) => ({ ...previous, deliveryMethod: event.detail }));
+    };
+
+    window.addEventListener('deliveryMethodUpdated', syncDeliveryMethod);
+    return () => window.removeEventListener('deliveryMethodUpdated', syncDeliveryMethod);
   }, []);
 
   useEffect(() => {
@@ -158,6 +182,9 @@ const Cart = () => {
       ...customerInfo,
       [name]: value
     });
+    if (name === 'deliveryMethod') {
+      window.dispatchEvent(new CustomEvent('deliveryMethodUpdated', { detail: value }));
+    }
     
     if (formErrors[name]) {
       setFormErrors({
@@ -525,7 +552,7 @@ const Cart = () => {
                     <span>ETB {calculateSubtotal().toFixed(2)}</span>
                   </div>
                   <div className="summary-row">
-                    <span>{t('Delivery Fee')}</span>
+                    <span>{customerInfo.deliveryMethod === 'pickup' ? t('Pickup') : t('Delivery Fee')}</span>
                     <span className="free-delivery">{t('FREE')}</span>
                   </div>
                   <div className="summary-row total">
@@ -536,7 +563,11 @@ const Cart = () => {
                 
                 <div className="delivery-note">
                   <FaRegClock className="note-icon" />
-                  <p>{t('Free delivery • Estimated time: 30-45 minutes')}</p>
+                  <p>
+                    {customerInfo.deliveryMethod === 'pickup'
+                      ? `${t('Pickup Location')}: ${t('Megenagna, Metebaber Building, 2nd Floor')}`
+                      : t('Free delivery • Estimated time: 30-45 minutes')}
+                  </p>
                 </div>
               </div>
             </div>
@@ -923,7 +954,9 @@ const Cart = () => {
                   </button>
                   
                   <p className="secure-checkout-note">
-                    <FaCheckCircle /> {t('Secure checkout • Free delivery • Easy returns')}
+                    <FaCheckCircle /> {t(customerInfo.deliveryMethod === 'pickup'
+                      ? 'Secure checkout • Pickup at restaurant • Easy returns'
+                      : 'Secure checkout • Free delivery • Easy returns')}
                   </p>
                 </div>
               </div>
@@ -953,7 +986,7 @@ const Cart = () => {
                     <span>ETB {calculateSubtotal().toFixed(2)}</span>
                   </div>
                   <div className="review-total-row">
-                    <span>{t('Delivery')}</span>
+                    <span>{customerInfo.deliveryMethod === 'pickup' ? t('Pickup') : t('Delivery')}</span>
                     <span className="free-delivery">{t('FREE')}</span>
                   </div>
                   <div className="review-total-row grand-total">

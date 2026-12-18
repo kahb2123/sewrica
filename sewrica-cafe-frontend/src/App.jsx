@@ -10,6 +10,7 @@ import { SocketProvider } from './context/SocketContext';
 
 // Import components
 import Navbar from './components/Navbar';
+import CartDrawer from './components/CartDrawer';
 import Footer from './components/Footer';
 import GiveawayBanner from './components/GiveawayBanner';
 import PrivateRoute from './components/PrivateRoute';
@@ -60,6 +61,7 @@ function App() {
             {!isKitchenTvMode && (
               <>
                 <Navbar />
+                <CartDrawer />
                 <GiveawayBanner />
               </>
             )}

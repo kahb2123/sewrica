@@ -124,6 +124,10 @@ const Navbar = () => {
     document.body.style.overflow = 'unset';
   };
 
+  const openCartDrawer = () => {
+    window.dispatchEvent(new Event('openCartDrawer'));
+  };
+
   const isActive = (path) => {
     return location.pathname === path ? 'active' : '';
   };
@@ -201,10 +205,10 @@ const Navbar = () => {
           <div className="nav-right">
             {languageSelector('language-selector desktop-language-selector')}
             {/* Cart Icon */}
-            <Link to="/cart" className="nav-icon cart-icon-nav" title={t('Shopping Cart')}>
+            <button type="button" onClick={openCartDrawer} className="nav-icon cart-icon-nav" title={t('Shopping Cart')} aria-label={t('Shopping Cart')}>
               <FaShoppingCart />
               {cartCount > 0 && <span className="cart-badge-nav">{cartCount}</span>}
-            </Link>
+            </button>
 
             {/* User Menu */}
             {user ? (
@@ -307,9 +311,9 @@ const Navbar = () => {
             )}
             
             <li className="mobile-nav-item" style={{ '--i': 7 }}>
-              <Link to="/cart" className="mobile-nav-link" onClick={closeMenu}>
+              <button type="button" className="mobile-nav-link" onClick={() => { closeMenu(); openCartDrawer(); }}>
                 {t('Cart')} {cartCount > 0 && `(${cartCount})`}
-              </Link>
+              </button>
             </li>
             
             {!user && (
