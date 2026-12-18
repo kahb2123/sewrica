@@ -1,5 +1,6 @@
 ﻿// src/controllers/orderController.js
 const crypto = require('crypto');
+const database = require('../config/database');
 const Order = require('../models/Order');
 const Counter = require('../models/Counter');
 const stripe = require('../config/stripe');
@@ -72,9 +73,13 @@ const createOrder = async (req, res) => {
       requestedQuantities.set(itemId, (requestedQuantities.get(itemId) || 0) + quantity);
     }
 
-    const menuItems = new Map();
+    const menuItemRecords = await MenuItem.findSql({
+      _id: { $in: Array.from(requestedQuantities.keys()) }
+    }).lean();
+    const menuItems = new Map(menuItemRecords.map((menuItem) => [String(menuItem._id), menuItem]));
+
     for (const [itemId, quantity] of requestedQuantities) {
-      const menuItem = await MenuItem.findById(itemId);
+      const menuItem = menuItems.get(itemId);
       if (!menuItem) {
         return res.status(400).json({ message: `Menu item ${itemId} not found` });
       }
@@ -169,7 +174,9 @@ const createOrder = async (req, res) => {
       }
     }
 
-    await order.populate('items.menuItem');
+    for (const item of order.items) {
+      item.menuItem = menuItems.get(String(item.menuItem));
+    }
 
     // ========== SOCKET.IO: Notify admin of new order ==========
     const io = req.app.get('io');
@@ -1170,15 +1177,17 @@ const ORDER_NUMBER_LENGTH = 4;
 const ORDER_NUMBER_MAX_ATTEMPTS = 25;
 const DAILY_ORDER_NUMBER_LENGTH = 4;
 const ORDER_TIME_ZONE = 'Africa/Addis_Ababa';
+// Counters advance atomically, so existing orders only need syncing once per process/day.
+let orderNumberCounterSynchronized = false;
+let synchronizedDailyOrderCounterDate = null;
 
 const getHighestExistingOrderNumberSequence = async () => {
-  const [latestOrder] = await Order.aggregate([
-    { $match: { orderNumber: /^\d+$/ } },
-    { $project: { orderNumberValue: { $toLong: '$orderNumber' } } },
-    { $sort: { orderNumberValue: -1 } },
-    { $limit: 1 }
-  ]);
-  return highestOrderNumberSequence([latestOrder && latestOrder.orderNumberValue]);
+  const [rows] = await database.pool.query(
+    `SELECT COALESCE(MAX(CAST(order_number AS UNSIGNED)), 0) AS highest_order_number
+     FROM orders
+     WHERE order_number REGEXP '^[0-9]+$'`
+  );
+  return highestOrderNumberSequence([rows[0] && rows[0].highest_order_number]);
 };
 
 const advanceCounterAtLeast = async (counterId, sequence) => {
@@ -1194,10 +1203,13 @@ const advanceCounterAtLeast = async (counterId, sequence) => {
 };
 
 const generateOrderNumber = async () => {
-  await advanceCounterAtLeast(
-    ORDER_NUMBER_COUNTER_ID,
-    await getHighestExistingOrderNumberSequence()
-  );
+  if (!orderNumberCounterSynchronized) {
+    await advanceCounterAtLeast(
+      ORDER_NUMBER_COUNTER_ID,
+      await getHighestExistingOrderNumberSequence()
+    );
+    orderNumberCounterSynchronized = true;
+  }
 
   for (let attempt = 0; attempt < ORDER_NUMBER_MAX_ATTEMPTS; attempt += 1) {
     const counter = await Counter.findOneAndUpdate(
@@ -1244,14 +1256,26 @@ const generateDailyOrderNumber = async (date) => {
     `${orderDateKey.slice(0, 4)}-${orderDateKey.slice(4, 6)}-${orderDateKey.slice(6, 8)}T00:00:00+03:00`
   );
   const localDayEnd = new Date(localDayStart.getTime() + 24 * 60 * 60 * 1000);
-  const existingOrders = await Order.find({
-    createdAt: { $gte: localDayStart, $lt: localDayEnd }
-  }).select('orderNumber dailyOrderNumber').lean();
-  const existingDailySequence = highestOrderNumberSequence(
-    existingOrders.map((order) => order.dailyOrderNumber || order.orderNumber)
-      .filter((value) => Number(value) <= 10 ** DAILY_ORDER_NUMBER_LENGTH - 1)
-  );
-  await advanceCounterAtLeast(counterId, existingDailySequence);
+  if (synchronizedDailyOrderCounterDate !== orderDateKey) {
+    const sequenceValue = `CASE
+      WHEN daily_order_number IS NOT NULL AND daily_order_number <> ''
+      THEN daily_order_number
+      ELSE order_number
+    END`;
+    const [rows] = await database.pool.query(
+      `SELECT COALESCE(MAX(CAST(${sequenceValue} AS UNSIGNED)), 0) AS highest_daily_sequence
+       FROM orders
+       WHERE created_at >= ? AND created_at < ?
+         AND ${sequenceValue} REGEXP '^[0-9]+$'
+         AND CAST(${sequenceValue} AS UNSIGNED) <= ?`,
+      [localDayStart, localDayEnd, 10 ** DAILY_ORDER_NUMBER_LENGTH - 1]
+    );
+    const existingDailySequence = highestOrderNumberSequence([
+      rows[0] && rows[0].highest_daily_sequence
+    ]);
+    await advanceCounterAtLeast(counterId, existingDailySequence);
+    synchronizedDailyOrderCounterDate = orderDateKey;
+  }
 
   const counter = await Counter.findOneAndUpdate(
     { _id: counterId },
