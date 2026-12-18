@@ -1,6 +1,7 @@
 import React from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { getStaffPortalPath, isStaffDomain } from '../utils/domainHelper';
 
 const PrivateRoute = ({ children, adminOnly = false }) => {
   const { user, loading } = useAuth();
@@ -13,11 +14,11 @@ const PrivateRoute = ({ children, adminOnly = false }) => {
   }
 
   if (!user) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to={isStaffDomain() ? getStaffPortalPath('/') : '/login'} replace />;
   }
 
   if (adminOnly && !['admin', 'supply_chain'].includes(user.role)) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={isStaffDomain() ? getStaffPortalPath('/') : '/'} replace />;
   }
 
   return children;

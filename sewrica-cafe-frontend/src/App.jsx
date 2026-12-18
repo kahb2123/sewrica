@@ -1,11 +1,11 @@
 // src/App.jsx
-import React, { useLayoutEffect } from 'react';
-import { Routes, Route, useLocation } from 'react-router-dom';
+import React, { useEffect, useLayoutEffect, useState } from 'react';
+import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import './themes/sewrica-theme.css';
 // Import contexts
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { SocketProvider } from './context/SocketContext';
 
 // Import components
@@ -29,6 +29,7 @@ import StaffDashboard from './pages/StaffDashboard';
 import SupplyChainDashboard from './pages/SupplyChainDashboard';
 import SupplyChainDemo from './pages/SupplyChainDemo';
 import StaffLogin from './pages/StaffLogin';
+import { getStaffPortalPath, isStaffDomain } from './utils/domainHelper';
 import { useLanguage } from './context/useLanguage';
 import { StripeProvider } from './context/StripeContext';
 import scrollToPageTop from './utils/scrollToPageTop';
@@ -46,12 +47,58 @@ function ScrollToTop() {
   return null;
 }
 
+const STAFF_ROLES = ['cook', 'chef', 'delivery', 'cashier', 'waiter', 'admin', 'supply_chain'];
+
+function StaffPortalEntry() {
+  const { user, loading, canReadPage } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="loading-container">
+        <div className="loading-spinner"></div>
+        <p>Loading...</p>
+      </div>
+    );
+  }
+
+  const role = user?.role?.toLowerCase();
+  if (!STAFF_ROLES.includes(role)) return <StaffLogin />;
+
+  let destination;
+  if (role === 'supply_chain') {
+    destination = '/supply-chain';
+  } else if (role === 'admin' && canReadPage('adminDashboard')) {
+    destination = '/admin';
+  } else if (canReadPage('staffDashboard')) {
+    destination = '/staff/dashboard';
+  }
+
+  if (!destination) return <StaffLogin />;
+
+  return <Navigate to={getStaffPortalPath(destination)} replace />;
+}
+
 function App() {
   const location = useLocation();
+  const navigate = useNavigate();
+  const [staffPortalMode] = useState(isStaffDomain);
   const { t } = useLanguage();
   const isAdminPage = location.pathname.startsWith('/admin');
   const isKitchenTvMode = (location.pathname.startsWith('/admin') || location.pathname.startsWith('/staff'))
     && new URLSearchParams(location.search).get('mode') === 'tv';
+
+  useEffect(() => {
+    if (!staffPortalMode || window.location.hostname.startsWith('staff.')) return;
+    const searchParams = new URLSearchParams(location.search);
+    if (searchParams.get('portal') === 'staff') return;
+
+    searchParams.set('portal', 'staff');
+    navigate({
+      pathname: location.pathname,
+      search: `?${searchParams.toString()}`,
+      hash: location.hash
+    }, { replace: true });
+  }, [staffPortalMode, location.pathname, location.search, location.hash, navigate]);
 
   return (
     <>
@@ -59,7 +106,7 @@ function App() {
       <AuthProvider>
         <SocketProvider>
           <div className="App">
-            {!isKitchenTvMode && (
+            {!staffPortalMode && !isKitchenTvMode && (
               <>
                 <Navbar />
                 <CartDrawer />
@@ -68,55 +115,57 @@ function App() {
             )}
             <main className="main-content">
               <Routes>
-                {/* Public Routes */}
-                <Route path="/" element={<Menu />} />
-                <Route path="/menu" element={<Menu />} />
-                <Route path="/home" element={<Home />} />
-                <Route path="/cart" element={
-                  <StripeProvider>
-                    <Cart />
-                  </StripeProvider>
-                } />
-                <Route path="/order-confirmation/:orderId" element={<PaymentConfirmation />} />
-                <Route path="/login" element={<Login />} />
-                <Route path="/contact" element={<Contact />} />
-                
-                {/* Staff Login - Supporting both URLs for compatibility */}
-                <Route path="/staff-login" element={<StaffLogin />} />
-                <Route path="/staff/login" element={<StaffLogin />} />
-                
-                <Route path="/supply-chain-demo" element={<SupplyChainDemo />} />
-
-                {/* Protected Routes */}
-                <Route path="/profile" element={
-                  <PrivateRoute>
-                    <Profile />
-                  </PrivateRoute>
-                } />
-                
-                <Route path="/admin/*" element={
-                  <PrivateRoute adminOnly>
-                    <Admin /> {/* ← Updated: Use Admin component */}
-                  </PrivateRoute>
-                } />
-                
-                <Route path="/supply-chain" element={
-  <StaffPrivateRoute>
-    <SupplyChainDashboard />
-  </StaffPrivateRoute>
-} />
-
-<Route path="/staff/*" element={
-  <StaffPrivateRoute>
-    <StaffDashboard />
-  </StaffPrivateRoute>
-} />
-                
-                {/* Catch-all route for 404 */}
-                <Route path="*" element={<div className="not-found">{t('Page Not Found')}</div>} />
+                {staffPortalMode ? (
+                  <>
+                    <Route path="/" element={<StaffPortalEntry />} />
+                    <Route path="/admin/*" element={
+                      <PrivateRoute adminOnly>
+                        <Admin />
+                      </PrivateRoute>
+                    } />
+                    <Route path="/staff/*" element={
+                      <StaffPrivateRoute>
+                        <StaffDashboard />
+                      </StaffPrivateRoute>
+                    } />
+                    <Route path="/supply-chain" element={
+                      <StaffPrivateRoute>
+                        <SupplyChainDashboard />
+                      </StaffPrivateRoute>
+                    } />
+                    <Route path="/staff-login" element={<Navigate to={getStaffPortalPath('/')} replace />} />
+                    <Route path="/staff/login" element={<Navigate to={getStaffPortalPath('/')} replace />} />
+                    <Route path="*" element={<Navigate to={getStaffPortalPath('/')} replace />} />
+                  </>
+                ) : (
+                  <>
+                    <Route path="/" element={<Menu />} />
+                    <Route path="/menu" element={<Menu />} />
+                    <Route path="/home" element={<Home />} />
+                    <Route path="/cart" element={
+                      <StripeProvider>
+                        <Cart />
+                      </StripeProvider>
+                    } />
+                    <Route path="/order-confirmation/:orderId" element={<PaymentConfirmation />} />
+                    <Route path="/login" element={<Login />} />
+                    <Route path="/contact" element={<Contact />} />
+                    <Route path="/supply-chain-demo" element={<SupplyChainDemo />} />
+                    <Route path="/profile" element={
+                      <PrivateRoute>
+                        <Profile />
+                      </PrivateRoute>
+                    } />
+                    <Route path="/staff/*" element={<Navigate to="/" replace />} />
+                    <Route path="/admin/*" element={<Navigate to="/" replace />} />
+                    <Route path="/supply-chain" element={<Navigate to="/" replace />} />
+                    <Route path="/staff-login" element={<Navigate to="/" replace />} />
+                    <Route path="*" element={<div className="not-found">{t('Page Not Found')}</div>} />
+                  </>
+                )}
               </Routes>
             </main>
-            {!isKitchenTvMode && !isAdminPage && <Footer />}
+            {!staffPortalMode && !isKitchenTvMode && !isAdminPage && <Footer />}
           </div>
         </SocketProvider>
       </AuthProvider>

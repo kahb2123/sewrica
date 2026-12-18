@@ -264,6 +264,26 @@
   transform: translateY(-2px);
 }
 
+.cart-icon-nav {
+  overflow: visible;
+}
+
+.cart-count-badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--ethiopian-gold);
+  color: var(--ethiopian-charcoal);
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 17px;
+  text-align: center;
+}
+
 .admin-link {
   background: var(--ethiopian-gold);
   color: var(--ethiopian-charcoal);

@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { 
-  FaShoppingCart, FaUser, FaBars, FaTimes, 
+  FaShoppingCart, FaUser, FaBars, FaTimes,
   FaPhone, FaMapMarkerAlt, FaSignOutAlt,
-  FaTachometerAlt, FaUsers
 } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/useLanguage';
+import { useCartCount } from '../hooks/useCartCount';
 import { resolveMediaUrl } from '../services/api';
 import './Navbar.css';
 
@@ -17,6 +17,7 @@ const Navbar = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, logout } = useAuth();
+  const { cartCount } = useCartCount();
   const { language, setLanguage, t, languages } = useLanguage();
   const profileImage = user?.profileImageUrl
     || user?.profile_image_url
@@ -85,22 +86,6 @@ const Navbar = () => {
     return location.pathname === path || isMenuRoute ? 'active' : '';
   };
 
-  // Helper to check if user is staff
-  const isStaff = () => {
-    return user && ['cook', 'delivery', 'cashier', 'waiter', 'admin'].includes(user.role);
-  };
-
-  // Get staff dashboard link based on role
-  const getStaffDashboardLink = () => {
-    switch(user?.role) {
-      case 'cook': return '/staff/dashboard';
-      case 'delivery': return '/staff/delivery';
-      case 'cashier': return '/staff/cashier';
-      case 'admin': return '/admin';
-      default: return '/staff/dashboard';
-    }
-  };
-
   return (
     <>
       {/* Top Bar with Address and Phone */}
@@ -158,6 +143,16 @@ const Navbar = () => {
           <div className="nav-right">
             {languageSelector('language-selector desktop-language-selector')}
 
+            <button
+              type="button"
+              className="nav-icon cart-icon-nav"
+              onClick={() => window.dispatchEvent(new Event('openCartDrawer'))}
+              aria-label={`${t('Your Cart')}: ${cartCount} ${t('items')}`}
+            >
+              <FaShoppingCart />
+              {cartCount > 0 && <span className="cart-count-badge">{cartCount}</span>}
+            </button>
+
             {/* User Menu */}
             {user ? (
               <div className="user-menu">
@@ -172,18 +167,6 @@ const Navbar = () => {
                     <FaUser /> {t('My Profile')}
                   </Link>
                   
-                  {/* Staff Portal Link */}
-                  {isStaff() && (
-                    <Link 
-                      to={getStaffDashboardLink()} 
-                      className="dropdown-item staff-dropdown-item" 
-                      onClick={closeMenu}
-                    >
-                      <FaUsers /> 
-                      {t(user.role === 'admin' ? 'Admin Dashboard' : 'My Staff Dashboard')}
-                    </Link>
-                  )}
-                  
                   <Link to="/orders" className="dropdown-item" onClick={closeMenu}>
                     <FaShoppingCart /> {t('My Orders')}
                   </Link>
@@ -196,9 +179,6 @@ const Navbar = () => {
               <div className="auth-links">
                 <Link to="/login" className="nav-icon user-icon-nav" title={t('Customer Login')}>
                   <FaUser />
-                </Link>
-                <Link to="/staff/login" className="nav-icon staff-icon-nav" title={t('Staff Login')}>
-                  <FaUsers />
                 </Link>
               </div>
             )}
@@ -244,30 +224,11 @@ const Navbar = () => {
               </>
             )}
             
-            {/* Staff Portal Link in Mobile Menu */}
-            {isStaff() && (
-              <li className="mobile-nav-item" style={{ '--i': 6 }}>
-                <Link 
-                  to={getStaffDashboardLink()} 
-                  className="mobile-nav-link staff-mobile-link" 
-                  onClick={closeMenu}
-                >
-                  <FaUsers /> 
-                  {t(user.role === 'admin' ? 'Admin Dashboard' : 'My Staff Dashboard')}
-                </Link>
-              </li>
-            )}
-            
             {!user && (
               <>
                 <li className="mobile-nav-item" style={{ '--i': 7 }}>
                   <Link to="/login" className="mobile-nav-link" onClick={closeMenu}>
                     {t('Customer Login')}
-                  </Link>
-                </li>
-                <li className="mobile-nav-item" style={{ '--i': 8 }}>
-                  <Link to="/staff/login" className="mobile-nav-link" onClick={closeMenu}>
-                    👨‍🍳 {t('Staff Login')}
                   </Link>
                 </li>
               </>

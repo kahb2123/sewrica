@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { toast } from 'react-toastify';
 import { authService } from '../services/api';
 import { useLanguage } from '../context/useLanguage';
+import { getStaffPortalPath } from '../utils/domainHelper';
 import './StaffLogin.css';
 
 const StaffLogin = () => {
@@ -44,7 +45,7 @@ const StaffLogin = () => {
           }
           
           console.log('Redirecting to:', redirectPath);
-          window.location.href = redirectPath;
+          window.location.href = getStaffPortalPath(redirectPath);
           
         } else {
           toast.error('This portal is for staff only. Please use customer login.');
@@ -129,11 +130,7 @@ const StaffLogin = () => {
         <div className="login-footer">
           <p>{t('Authorized personnel only')}</p>
           <div className="login-links">
-            <a href="/">← {t('Back to Customer Site')}</a>
-            <span className="separator">|</span>
-            <a href="/login">{t('Customer Login')}</a>
-            <span className="separator">|</span>
-            <a href="/supply-chain-demo">View Supply Chain Demo</a>
+            <a href="https://sewrica.com">← {t('Back to Customer Site')}</a>
           </div>
         </div>
       </div>

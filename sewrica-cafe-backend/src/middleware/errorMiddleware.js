@@ -22,14 +22,18 @@ connectDB();
 const allowedOrigins = [
   'https://sewrica-cafe-frontend.vercel.app',
   'https://kahb2123.github.io',
+  'https://sewrica.com',
+  'https://www.sewrica.com',
+  'https://staff.sewrica.com',
   'http://localhost:5173',
+  'http://127.0.0.1:5173',
   'http://localhost:3000',
   // ... any others
 ];
 
 app.use(cors({
   origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin) || origin.match(/\.vercel\.app$/) || origin.match(/^http:\/\/localhost:\d+$/)) {
+    if (!origin || allowedOrigins.includes(origin) || origin.match(/\.vercel\.app$/) || origin.match(/^http:\/\/(localhost|127\.0\.0\.1):\d+$/)) {
       callback(null, true);
     } else {
       callback(new Error('Not allowed by CORS'));

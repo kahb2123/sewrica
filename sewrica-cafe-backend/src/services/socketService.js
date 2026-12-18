@@ -11,6 +11,7 @@ const initSocket = (server, allowedOrigins = []) => {
     ...allowedOrigins,
     'https://sewrica.com',
     'https://www.sewrica.com',
+    'https://staff.sewrica.com',
     ...configuredOrigins
   ]);
 
