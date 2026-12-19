@@ -1076,6 +1076,7 @@ router.get('/orders/kitchen',
       const menuItemsById = new Map(menuItems.map((item) => [String(item._id), item]));
       const populatedOrders = orders.map((order) => {
         const orderData = order.toObject();
+        orderData.orderNumber = order.dailyOrderNumber || order.orderNumber;
         for (const field of ['assignedChef', 'assignedDelivery', 'assignedWaiter']) {
           const staffId = getReferenceId(orderData[field]);
           orderData[field] = staffId ? staffById.get(String(staffId)) || null : null;

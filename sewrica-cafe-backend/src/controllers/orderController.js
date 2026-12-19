@@ -671,6 +671,7 @@ const getUserOrders = async (req, res) => {
       count: orders.length,
       data: orders.map(order => ({
         ...order.toObject(),
+        orderNumber: order.dailyOrderNumber || order.orderNumber,
         lotteryTicketNumber: order.lotteryTicketNumber,
         lotteryWon: order.lotteryWon,
         lotteryEligible: order.lotteryEligible && order.status === 'delivered'
@@ -970,6 +971,7 @@ const getOrdersByPaymentStatus = async (req, res) => {
       count: orders.length,
       orders: orders.map(order => ({
         ...order.toObject(),
+        orderNumber: order.dailyOrderNumber || order.orderNumber,
         lotteryTicketNumber: order.lotteryTicketNumber
       }))
     });
