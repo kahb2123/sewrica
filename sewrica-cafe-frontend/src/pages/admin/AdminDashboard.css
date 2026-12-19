@@ -41,7 +41,7 @@
 .admin-content {
   flex: 1;
   margin-left: 280px;
-  padding: 30px;
+  padding: 104px 30px 30px;
   background: #f8f9fa;
   min-height: 100vh;
   height: 100vh;
@@ -52,11 +52,13 @@
 }
 
 .admin-page-header {
-  position: sticky;
+  position: fixed;
   top: 0;
+  left: 280px;
+  right: 0;
   z-index: 999;
   min-height: 76px;
-  margin: -30px -30px 28px;
+  margin: 0;
   padding: 12px 30px;
   display: flex;
   align-items: center;
@@ -112,6 +114,10 @@
   margin-left: 80px;
 }
 
+.admin-dashboard.sidebar-collapsed:not(.tv-mode) .admin-page-header {
+  left: 80px;
+}
+
 .admin-dashboard.tv-mode {
   width: 100%;
 }
@@ -132,7 +138,11 @@
 
   .admin-content {
     margin-left: 230px;
-    padding: 24px;
+    padding: 104px 24px 24px;
+  }
+
+  .admin-page-header {
+    left: 230px;
   }
 
   .sidebar-menu li {
@@ -579,14 +589,18 @@
   .admin-content {
     margin-left: 0;
     padding: 1rem;
-    padding-top: 0;
+    padding-top: 82px;
     width: 100%;
   }
 
   .admin-page-header {
-    margin: 0 -1rem 24px;
+    left: 0;
     padding: 8px 12px 8px 68px;
     min-height: 58px;
+  }
+
+  .admin-dashboard.sidebar-collapsed:not(.tv-mode) .admin-page-header {
+    left: 0;
   }
 
   .admin-page-header-brand img {
@@ -677,12 +691,10 @@
 /* Small Mobile (480px and below) */
 @media (max-width: 480px) {
   .admin-content {
-    padding: 0.75rem;
-    padding-top: 0;
+    padding: 74px 0.75rem 0.75rem;
   }
 
   .admin-page-header {
-    margin: 0 -0.75rem 20px;
     min-height: 54px;
     padding: 6px 10px 6px 68px;
   }
@@ -737,8 +749,7 @@
 /* Extra Small Mobile (360px and below) */
 @media (max-width: 360px) {
   .admin-content {
-    padding: 0.5rem;
-    padding-top: 0;
+    padding: 74px 0.5rem 0.5rem;
   }
   
   .page-title {
@@ -755,12 +766,18 @@
 /* Landscape orientation on mobile */
 @media (max-width: 768px) and (orientation: landscape) {
   .admin-content {
-    padding-top: 0;
+    padding-top: 82px;
   }
   
   .table-responsive {
     max-height: 60vh;
     overflow-y: auto;
+  }
+}
+
+@media (max-width: 480px) and (orientation: landscape) {
+  .admin-content {
+    padding-top: 74px;
   }
 }
 
