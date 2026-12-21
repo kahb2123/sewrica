@@ -283,6 +283,27 @@
   .admin-sidebar.collapsed .sidebar-language-btn {
     padding: 10px;
   }
+
+  .admin-sidebar .sidebar-footer,
+  .admin-sidebar.collapsed .sidebar-footer {
+    padding: 8px 16px;
+  }
+
+  .admin-sidebar .sidebar-footer .user-info,
+  .admin-sidebar.collapsed .sidebar-footer .user-info {
+    display: none;
+  }
+
+  .admin-sidebar .sidebar-footer .sidebar-language-btn {
+    min-height: 44px;
+    margin-bottom: 8px;
+    padding: 8px;
+  }
+
+  .admin-sidebar .sidebar-footer .logout-btn {
+    min-height: 44px;
+    padding: 8px;
+  }
   
   .admin-sidebar.open {
     transform: translateX(0);
