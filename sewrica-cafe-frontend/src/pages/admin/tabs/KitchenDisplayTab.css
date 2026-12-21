@@ -73,6 +73,9 @@
 .kitchen-display-tab.tv-mode .kds-header-actions {
   grid-column: 2;
   justify-self: center;
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 0.6vw, 18px);
 }
 
 .kitchen-display-tab.tv-mode .kds-connection {
@@ -88,6 +91,26 @@
 .kitchen-display-tab.tv-mode .kds-connection.offline {
   color: #fee2e2;
   background: #991b1b;
+}
+
+.kds-tv-layout-toggle {
+  min-height: clamp(38px, 3.8vh, 64px);
+  padding: clamp(6px, 0.45vw, 14px) clamp(10px, 0.7vw, 20px);
+  border: 1px solid #99f6e4;
+  border-radius: 9px;
+  background: #f0fdfa;
+  color: #134e4a;
+  font: inherit;
+  font-size: clamp(13px, 0.7vw, 24px);
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.kds-tv-layout-toggle[aria-pressed="true"] {
+  border-color: #5eead4;
+  background: #0f766e;
+  color: #fff;
 }
 
 .kds-tv-sound-toggle {
@@ -141,16 +164,20 @@
 }
 
 .kitchen-display-tab.tv-mode .kds-queue-head {
-  padding: 0 clamp(8px, 0.7vw, 24px) clamp(8px, 0.65vh, 16px);
-  font-size: clamp(16px, 0.8vw, 30px);
+  padding: 0 clamp(6px, 0.45vw, 16px) clamp(4px, 0.35vh, 10px);
+  font-size: clamp(13px, 0.65vw, 24px);
   font-weight: 800;
   letter-spacing: clamp(0.3px, 0.04vw, 1.5px);
   color: #34495e;
 }
 
+.kitchen-display-tab.tv-mode .kds-board {
+  gap: clamp(4px, 0.35vh, 8px);
+}
+
 .kitchen-display-tab.tv-mode .kds-row {
-  min-height: clamp(88px, 9vh, 168px);
-  padding: clamp(10px, 0.65vw, 24px);
+  min-height: clamp(52px, 5vh, 100px);
+  padding: clamp(6px, 0.35vw, 14px);
 }
 
 .kitchen-display-tab.tv-mode .kds-queue-head .kds-col-position { color: #b42318; }
@@ -169,7 +196,7 @@
 .kitchen-display-tab.tv-mode .kds-col-delivery {
   align-self: stretch;
   min-width: 0;
-  padding: clamp(8px, 0.55vw, 20px);
+  padding: clamp(4px, 0.3vw, 12px);
   border-left: clamp(3px, 0.2vw, 6px) solid transparent;
   border-radius: 8px;
 }
@@ -217,26 +244,26 @@
 }
 
 .kitchen-display-tab.tv-mode .kds-position-badge {
-  width: clamp(40px, 3.2vw, 88px);
-  height: clamp(40px, 3.2vw, 88px);
-  font-size: clamp(22px, 1.1vw, 44px);
+  width: clamp(32px, 2.4vw, 58px);
+  height: clamp(32px, 2.4vw, 58px);
+  font-size: clamp(18px, 0.9vw, 30px);
   background: #c0392b;
 }
 
 .kitchen-display-tab.tv-mode .kds-order-number {
   color: #1e40af;
-  font-size: clamp(22px, 1.15vw, 44px);
+  font-size: clamp(18px, 0.95vw, 32px);
   line-height: 1.1;
 }
 
 .kitchen-display-tab.tv-mode .kds-item {
   max-width: 100%;
-  padding: clamp(6px, 0.45vw, 16px) clamp(8px, 0.65vw, 20px);
+  padding: clamp(3px, 0.25vw, 8px) clamp(5px, 0.4vw, 12px);
   background: #d1fae5;
   border-color: #6ee7b7;
-  border-radius: 12px;
-  font-size: clamp(18px, 0.9vw, 36px);
-  line-height: 1.2;
+  border-radius: 8px;
+  font-size: clamp(14px, 0.65vw, 24px);
+  line-height: 1.1;
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -1443,12 +1470,87 @@
   }
 
   .kitchen-display-tab.tv-mode .kds-header-actions {
-    display: none;
+    grid-column: 1;
+    justify-self: start;
+    gap: 6px;
   }
 
   .kitchen-display-tab.tv-mode .kds-tv-sound-toggle {
     top: clamp(44px, 6vh, 66px);
     right: 14px;
+  }
+}
+
+.kitchen-display-tab.tv-mode.tv-grid-mode .kds-board {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  align-items: start;
+  gap: clamp(8px, 0.6vw, 18px);
+}
+
+.kitchen-display-tab.tv-mode.tv-grid-mode .kds-queue-head {
+  display: none;
+}
+
+.kitchen-display-tab.tv-mode.tv-grid-mode .kds-row {
+  grid-template-columns: minmax(2.5rem, 0.35fr) repeat(3, minmax(0, 1fr));
+  grid-template-areas:
+    "position order order order"
+    "position items items items"
+    "ordered elapsed chef delivery";
+  align-items: stretch;
+}
+
+.kitchen-display-tab.tv-mode.tv-grid-mode .kds-col-position {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.kitchen-display-tab.tv-mode.tv-grid-mode .kds-col-order,
+.kitchen-display-tab.tv-mode.tv-grid-mode .kds-col-items,
+.kitchen-display-tab.tv-mode.tv-grid-mode .kds-col-ordered,
+.kitchen-display-tab.tv-mode.tv-grid-mode .kds-col-elapsed,
+.kitchen-display-tab.tv-mode.tv-grid-mode .kds-col-chef,
+.kitchen-display-tab.tv-mode.tv-grid-mode .kds-col-delivery {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: clamp(3px, 0.25vw, 8px);
+}
+
+.kitchen-display-tab.tv-mode.tv-grid-mode .kds-col-items::before,
+.kitchen-display-tab.tv-mode.tv-grid-mode .kds-col-ordered::before,
+.kitchen-display-tab.tv-mode.tv-grid-mode .kds-col-elapsed::before,
+.kitchen-display-tab.tv-mode.tv-grid-mode .kds-col-chef::before,
+.kitchen-display-tab.tv-mode.tv-grid-mode .kds-col-delivery::before {
+  content: attr(data-label);
+  color: #475569;
+  font-size: clamp(10px, 0.45vw, 16px);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.kitchen-display-tab.tv-mode.tv-grid-mode .kds-customer-name {
+  width: 100%;
+  flex-basis: auto;
+}
+
+@container kds (max-width: 680px) {
+  .kitchen-display-tab.tv-mode.tv-grid-mode .kds-board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .kitchen-display-tab.tv-mode.tv-grid-mode .kds-row {
+    grid-template-columns: minmax(2.5rem, 0.35fr) minmax(0, 2fr);
+    grid-template-areas:
+      "position order"
+      "position items"
+      "ordered elapsed"
+      "chef delivery";
   }
 }
 

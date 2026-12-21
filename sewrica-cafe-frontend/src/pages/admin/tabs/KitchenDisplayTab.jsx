@@ -91,10 +91,12 @@ const KitchenDisplayTab = ({ readOnly = false, tvMode = false }) => {
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [assignmentSoundEnabled, setAssignmentSoundEnabled] = useState(false);
+  const [tvLayout, setTvLayout] = useState('full');
   const audioContextRef = useRef(null);
   const { canWritePage, userRole } = useAuth();
   const { connected, socket } = useSocket();
   const canCancelOrder = !readOnly && userRole === 'admin';
+  const canChangeTvLayout = ['admin', 'cashier'].includes(userRole);
   const canAssignStaff = !readOnly
     && canWritePage('staffDashboard')
     && canWritePage('staffOrdersCooking');
@@ -398,14 +400,14 @@ const KitchenDisplayTab = ({ readOnly = false, tvMode = false }) => {
 
   if (loading) {
     return (
-      <div className={`kitchen-display-tab ${tvMode ? 'tv-mode' : ''}`}>
+      <div className={`kitchen-display-tab ${tvMode ? 'tv-mode' : ''} ${tvMode && tvLayout === 'grid' ? 'tv-grid-mode' : ''}`}>
         <div className="kds-loading">{t('Loading kitchen orders...')}</div>
       </div>
     );
   }
 
   return (
-    <div className={`kitchen-display-tab ${tvMode ? 'tv-mode' : ''}`}>
+    <div className={`kitchen-display-tab ${tvMode ? 'tv-mode' : ''} ${tvMode && tvLayout === 'grid' ? 'tv-grid-mode' : ''}`}>
       {tvMode && (
         <button
           className="kds-tv-sound-toggle"
@@ -425,6 +427,16 @@ const KitchenDisplayTab = ({ readOnly = false, tvMode = false }) => {
           <span className={`kds-connection ${connected ? 'online' : 'offline'}`}>
             {connected ? `● ${t('Live')}` : `○ ${t('Reconnecting')}`}
           </span>
+          {tvMode && canChangeTvLayout && (
+            <button
+              className="kds-tv-layout-toggle"
+              type="button"
+              onClick={() => setTvLayout((layout) => layout === 'grid' ? 'full' : 'grid')}
+              aria-pressed={tvLayout === 'grid'}
+            >
+              {tvLayout === 'grid' ? `▤ ${t('Full width')}` : `▦ ${t('Two columns')}`}
+            </button>
+          )}
           {!tvMode && (
             <>
               <button
