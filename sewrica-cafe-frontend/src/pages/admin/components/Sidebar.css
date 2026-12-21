@@ -123,6 +123,26 @@
   text-transform: capitalize;
 }
 
+.sidebar-language-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 10px;
+  background: rgba(255,255,255,0.1);
+  border: 1px solid rgba(255,255,255,0.2);
+  color: white;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: background 0.3s ease;
+}
+
+.sidebar-language-btn:hover {
+  background: rgba(255,255,255,0.2);
+}
+
 .logout-btn {
   width: 100%;
   padding: 10px;
@@ -146,6 +166,7 @@
 .admin-sidebar.collapsed .sidebar-header p,
 .admin-sidebar.collapsed .menu-text,
 .admin-sidebar.collapsed .user-info,
+.admin-sidebar.collapsed .sidebar-language-label,
 .admin-sidebar.collapsed .sidebar-logout-label {
   display: none;
 }
@@ -181,6 +202,10 @@
   gap: 0;
 }
 
+.admin-sidebar.collapsed .sidebar-language-btn {
+  padding: 10px 8px;
+}
+
 /* Mobile Styles */
 @media (max-width: 768px) {
   .admin-sidebar {
@@ -206,6 +231,7 @@
   .admin-sidebar.collapsed .sidebar-header p,
   .admin-sidebar.collapsed .menu-text,
   .admin-sidebar.collapsed .user-info,
+  .admin-sidebar.collapsed .sidebar-language-label,
   .admin-sidebar.collapsed .sidebar-logout-label {
     display: initial;
   }
@@ -236,6 +262,10 @@
 
   .admin-sidebar.collapsed .logout-btn {
     display: block;
+  }
+
+  .admin-sidebar.collapsed .sidebar-language-btn {
+    padding: 10px;
   }
   
   .admin-sidebar.open {

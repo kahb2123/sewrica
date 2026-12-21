@@ -51,7 +51,7 @@ const AdminDashboard = () => {
   const { t } = useLanguage();
   const location = useLocation();
   const navigate = useNavigate();
-  const { onNewOrder, connected } = useSocket();
+  const { onNewOrder, onStaffTaskAssigned, connected } = useSocket();
   const hasAdminDashboardAccess = canReadPage('adminDashboard');
   const isTvMode = new URLSearchParams(location.search).get('mode') === 'tv';
   const [activeTab, setActiveTab] = useState(
@@ -93,6 +93,15 @@ const AdminDashboard = () => {
       };
     }
   }, [connected, activeTab, onNewOrder]);
+
+  useEffect(() => {
+    if (!connected || !onStaffTaskAssigned) return undefined;
+
+    return onStaffTaskAssigned((data) => {
+      const taskType = data.role ? ` (${data.role})` : '';
+      toast.info(`Order #${data.orderNumber} assigned to ${data.staffName}${taskType}`);
+    });
+  }, [connected, onStaffTaskAssigned]);
 
   // Check if user is admin - FIXED
   useEffect(() => {

@@ -1120,17 +1120,34 @@ router.post('/orders/:orderId/assign-chef',
       }
 
       order.assignedChef = chefId;
+      if (!order.assignedAt) order.assignedAt = {};
+      order.assignedAt.chef = new Date();
       order.status = 'confirmed';
       await order.save();
 
+      const updated = await Order.findById(orderId)
+        .populate('assignedChef', 'name email')
+        .populate('assignedDelivery', 'name');
+
       const io = req.app.get('io');
       if (io) {
+        io.to(`chef-${chefId}`).emit('order-assigned', {
+          orderId: order._id,
+          orderNumber: order.dailyOrderNumber || order.orderNumber,
+          customerName: order.customerName,
+          customerPhone: order.customerPhone,
+          totalAmount: order.totalAmount,
+          items: order.items.map((item) => ({ name: item.name, quantity: item.quantity })),
+          assignedAt: order.assignedAt.chef
+        });
+        io.to('staff-admin').emit('staff-task-assigned', {
+          orderId: order._id,
+          orderNumber: order.dailyOrderNumber || order.orderNumber,
+          role: 'chef',
+          staffName: updated.assignedChef?.name
+        });
         io.to(`order-${order._id}`).emit('order-updated', { orderId: order._id, assignedChef: chefId, status: 'confirmed' });
       }
-
-      const updated = await Order.findById(orderId)
-        .populate('assignedChef', 'name')
-        .populate('assignedDelivery', 'name');
 
       res.json({ success: true, message: 'Chef assigned', order: updated });
     } catch (error) {
@@ -1196,6 +1213,12 @@ router.post('/orders/:orderId/assign-delivery',
             totalAmount: order.totalAmount,
             items: order.items.map((item) => ({ name: item.name, quantity: item.quantity })),
             assignedAt: order.assignedAt.delivery
+          });
+          io.to('staff-admin').emit('staff-task-assigned', {
+            orderId: order._id,
+            orderNumber: order.dailyOrderNumber || order.orderNumber,
+            role: 'delivery',
+            staffName: delivery.name
           });
         }
         io.to('staff-admin').to('staff-cashier').emit('order-updated', {
@@ -1274,6 +1297,12 @@ router.post('/orders/:orderId/assign-waiter',
             orderId: order._id,
             orderNumber: order.dailyOrderNumber || order.orderNumber,
             waiterName: waiter.name
+          });
+          io.to('staff-admin').emit('staff-task-assigned', {
+            orderId: order._id,
+            orderNumber: order.dailyOrderNumber || order.orderNumber,
+            role: 'waiter',
+            staffName: waiter.name
           });
         }
         io.to('staff-admin').to('staff-cashier').emit('order-updated', {
