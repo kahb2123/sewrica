@@ -281,7 +281,6 @@ const renderContent = () => {
           mobileMenuOpen={mobileMenuOpen}
           collapsed={sidebarCollapsed}
           onToggleCollapse={() => setSidebarCollapsed((collapsed) => !collapsed)}
-          user={user}
           onClose={() => setMobileMenuOpen(false)}
         />
       )}

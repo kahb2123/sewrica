@@ -1,6 +1,5 @@
 // src/pages/admin/components/Sidebar.jsx
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
 import { useLanguage } from '../../../context/useLanguage';
 import './Sidebar.css';
@@ -11,15 +10,10 @@ const Sidebar = ({
   mobileMenuOpen,
   collapsed,
   onToggleCollapse,
-  user,
   onClose
 }) => {
-  const navigate = useNavigate();
-  const { canReadPage, logout } = useAuth();
-  const { language, languages, setLanguage, t } = useLanguage();
-  const languageCodes = Object.keys(languages);
-  const currentLanguageIndex = languageCodes.indexOf(language);
-  const nextLanguage = languageCodes[(currentLanguageIndex + 1) % languageCodes.length];
+  const { user, canReadPage } = useAuth();
+  const { t } = useLanguage();
 
   const menuItems = [
     { id: 'overview', icon: '📊', label: 'Overview', page: 'adminDashboard' },
@@ -79,35 +73,6 @@ const Sidebar = ({
           ))}
         </ul>
 
-        <div className="sidebar-footer">
-          <div className="user-info">
-            <span className="user-name">{user?.name || 'Admin'}</span>
-            <span className="user-role">{user?.role || 'admin'}</span>
-          </div>
-          <button
-            type="button"
-            className="sidebar-language-btn"
-            onClick={() => setLanguage(nextLanguage)}
-            aria-label={`${t('Language')}: ${languages[language].label}`}
-            title={collapsed ? `${t('Language')}: ${languages[language].label}` : undefined}
-          >
-            <span aria-hidden="true">🌐</span>
-            <span className="sidebar-language-label">{languages[language].nativeLabel}</span>
-          </button>
-          <button
-            type="button"
-            className="logout-btn"
-            onClick={() => {
-              logout();
-              navigate('/staff-login');
-            }}
-            aria-label={t('Logout')}
-            title={collapsed ? t('Logout') : undefined}
-          >
-            <span aria-hidden="true">↪</span>
-            <span className="sidebar-logout-label">{t('Logout')}</span>
-          </button>
-        </div>
       </div>
 
       {mobileMenuOpen && (

@@ -102,51 +102,6 @@
   font-weight: 500;
 }
 
-.sidebar-footer {
-  padding: 20px;
-  border-top: 1px solid rgba(255,255,255,0.1);
-  position: relative;
-  flex: 0 0 auto;
-  background: linear-gradient(135deg, #1e2b3a 0%, #2c3e50 100%);
-}
-
-.user-info {
-  display: flex;
-  flex-direction: column;
-  margin-bottom: 15px;
-}
-
-.user-name {
-  font-weight: 600;
-  font-size: 16px;
-}
-
-.user-role {
-  font-size: 14px;
-  opacity: 0.7;
-  text-transform: capitalize;
-}
-
-.sidebar-language-btn {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin-bottom: 10px;
-  padding: 10px;
-  background: rgba(255,255,255,0.1);
-  border: 1px solid rgba(255,255,255,0.2);
-  color: white;
-  border-radius: 5px;
-  cursor: pointer;
-  transition: background 0.3s ease;
-}
-
-.sidebar-language-btn:hover {
-  background: rgba(255,255,255,0.2);
-}
-
 .logout-btn {
   width: 100%;
   padding: 10px;
@@ -168,10 +123,7 @@
 
 .admin-sidebar.collapsed .sidebar-brand-full,
 .admin-sidebar.collapsed .sidebar-header p,
-.admin-sidebar.collapsed .menu-text,
-.admin-sidebar.collapsed .user-info,
-.admin-sidebar.collapsed .sidebar-language-label,
-.admin-sidebar.collapsed .sidebar-logout-label {
+.admin-sidebar.collapsed .menu-text {
   display: none;
 }
 
@@ -194,20 +146,6 @@
   justify-content: center;
   width: auto;
   margin-right: 0;
-}
-
-.admin-sidebar.collapsed .sidebar-footer {
-  padding: 12px 8px;
-}
-
-.admin-sidebar.collapsed .logout-btn {
-  display: flex;
-  justify-content: center;
-  gap: 0;
-}
-
-.admin-sidebar.collapsed .sidebar-language-btn {
-  padding: 10px 8px;
 }
 
 /* Mobile Styles */
@@ -234,20 +172,13 @@
 
   .admin-sidebar.collapsed .sidebar-brand-full,
   .admin-sidebar.collapsed .sidebar-header p,
-  .admin-sidebar.collapsed .menu-text,
-  .admin-sidebar.collapsed .user-info,
-  .admin-sidebar.collapsed .sidebar-language-label,
-  .admin-sidebar.collapsed .sidebar-logout-label {
+  .admin-sidebar.collapsed .menu-text {
     display: initial;
   }
 
   .admin-sidebar.collapsed .sidebar-brand-short,
   .admin-sidebar.collapsed .sidebar-collapse-toggle {
     display: none;
-  }
-
-  .admin-sidebar.collapsed .user-info {
-    display: flex;
   }
 
   .admin-sidebar.collapsed .sidebar-menu li {
@@ -261,7 +192,6 @@
     margin: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding-bottom: 168px;
   }
 
   .admin-sidebar.collapsed .menu-icon {
@@ -270,53 +200,6 @@
     margin-right: 15px;
   }
 
-  .admin-sidebar .sidebar-footer {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    z-index: 2;
-    box-sizing: border-box;
-    padding: 12px 20px;
-  }
-
-  .admin-sidebar.collapsed .sidebar-footer {
-    padding: 20px;
-  }
-
-  .admin-sidebar.collapsed .logout-btn {
-    display: block;
-  }
-
-  .admin-sidebar.collapsed .sidebar-language-btn {
-    padding: 10px;
-  }
-
-  .admin-sidebar .sidebar-footer,
-  .admin-sidebar.collapsed .sidebar-footer {
-    padding: 8px 16px;
-  }
-
-  .admin-sidebar .sidebar-footer .user-info {
-    display: flex;
-    margin-bottom: 8px;
-  }
-
-  .admin-sidebar.collapsed .sidebar-footer .user-info {
-    display: flex;
-  }
-
-  .admin-sidebar .sidebar-footer .sidebar-language-btn {
-    min-height: 44px;
-    margin-bottom: 8px;
-    padding: 8px;
-  }
-
-  .admin-sidebar .sidebar-footer .logout-btn {
-    min-height: 44px;
-    padding: 8px;
-  }
-  
   .admin-sidebar.open {
     transform: translateX(0);
     box-shadow: 2px 0 20px rgba(0,0,0,0.3);
