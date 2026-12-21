@@ -217,6 +217,7 @@
     left: 0;
     height: 100vh;
     z-index: 1001;
+    overflow: hidden;
   }
 
   .admin-sidebar.collapsed {
@@ -250,10 +251,25 @@
     padding: 15px 25px;
   }
 
+  .admin-sidebar .sidebar-menu {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
   .admin-sidebar.collapsed .menu-icon {
     display: none;
     width: 30px;
     margin-right: 15px;
+  }
+
+  .admin-sidebar .sidebar-footer {
+    position: relative;
+    bottom: auto;
+    flex: 0 0 auto;
+    padding: 12px 20px;
   }
 
   .admin-sidebar.collapsed .sidebar-footer {
