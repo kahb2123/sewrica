@@ -1,5 +1,7 @@
 const express = require('express');
+const crypto = require('crypto');
 const router = express.Router();
+const database = require('../config/database');
 const Ingredient = require('../models/Ingredient');
 const IngredientWithdrawal = require('../models/IngredientWithdrawal');
 const User = require('../models/User');
@@ -267,8 +269,9 @@ router.patch('/:id/purchases/:purchaseId', requirePagePermission('adminIngredien
     return res.status(400).json({ success: false, message: 'Quantity must be greater than 0 and unit cost cannot be negative' });
   }
 
-  const session = await Ingredient.startSession();
+  let session;
   try {
+    session = await Ingredient.startSession();
     let updatedIngredient;
     await session.withTransaction(async () => {
       const ingredient = await Ingredient.findOne({
@@ -315,33 +318,75 @@ router.patch('/:id/purchases/:purchaseId', requirePagePermission('adminIngredien
       message: error.message || 'Failed to update stock-in record'
     });
   } finally {
-    await session.endSession();
+    if (session) await session.endSession();
   }
 });
 
 router.post('/:id/purchases', requirePagePermission('adminIngredients', 'write'), async (req, res) => {
-  try {
-    const quantity = Number(req.body.quantity);
-    const unitCost = Number(req.body.unitCost || 0);
-    if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(unitCost) || unitCost < 0) {
-      return res.status(400).json({ success: false, message: 'Purchase quantity must be greater than 0 and cost cannot be negative' });
-    }
+  const quantity = Number(req.body.quantity);
+  const unitCost = Number(req.body.unitCost ?? 0);
+  if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(unitCost) || unitCost < 0) {
+    return res.status(400).json({ success: false, message: 'Purchase quantity must be greater than 0 and cost cannot be negative' });
+  }
 
-    const ingredient = await Ingredient.findOneAndUpdate(
-      { _id: req.params.id, isArchived: { $ne: true } },
-      {
-        $inc: { quantity },
-        $set: {
-          unitPrice: unitCost,
-        },
-        $push: { purchases: { quantity, unitCost, supplier: req.user.name || '', purchasedBy: req.user._id } }
-      },
-      { new: true, runValidators: true }
-    );
-    if (!ingredient) return res.status(404).json({ success: false, message: 'Ingredient not found' });
-    res.json({ success: true, data: ingredient });
+  const session = await Ingredient.startSession();
+  try {
+    let updatedIngredient;
+    await session.withTransaction(async () => {
+      const connection = session.connection;
+      const [ingredients] = await connection.query(
+        'SELECT id FROM ingredients WHERE id = ? AND is_archived = 0 FOR UPDATE',
+        [req.params.id]
+      );
+      if (!ingredients.length) {
+        const error = new Error('Ingredient not found');
+        error.statusCode = 404;
+        throw error;
+      }
+
+      const ingredientId = String(ingredients[0].id);
+      const purchasedAt = new Date();
+      const purchasedBy = req.user._id || req.user.id || null;
+      const supplier = req.user.name || '';
+      const [positions] = await connection.query(
+        'SELECT COALESCE(MAX(position), -1) + 1 AS position FROM ingredient_purchases WHERE ingredient_id = ?',
+        [ingredientId]
+      );
+
+      await connection.query(
+        `UPDATE ingredients
+         SET quantity = quantity + ?, unit_price = ?, updated_at = ?
+         WHERE id = ?`,
+        [quantity, unitCost, purchasedAt, ingredientId]
+      );
+      await connection.query(
+        `INSERT INTO ingredient_purchases
+          (id, ingredient_id, purchased_by, purchased_at, quantity, unit_cost, supplier_name, position)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          crypto.randomBytes(12).toString('hex'),
+          ingredientId,
+          purchasedBy,
+          purchasedAt,
+          quantity,
+          unitCost,
+          supplier,
+          positions[0].position
+        ]
+      );
+
+      updatedIngredient = await Ingredient.findById(ingredientId).session(session);
+    });
+
+    res.json({ success: true, data: updatedIngredient });
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Failed to record purchase' });
+    console.error('Record ingredient purchase error:', error);
+    res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.statusCode === 404 ? error.message : 'Failed to record purchase'
+    });
+  } finally {
+    await session.endSession();
   }
 });
 
