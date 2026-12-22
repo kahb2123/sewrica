@@ -397,10 +397,6 @@ router.patch('/:id', requirePagePermission('adminIngredients', 'write'), async (
       updates.name = req.body.name.trim();
     }
     if (req.body.unit !== undefined) {
-      const allowedUnits = Ingredient.schema.path('unit').enumValues;
-      if (!allowedUnits.includes(req.body.unit)) {
-        return res.status(400).json({ success: false, message: 'Select a valid ingredient unit' });
-      }
       updates.unit = req.body.unit;
     }
 
