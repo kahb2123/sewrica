@@ -88,12 +88,54 @@ router.get('/report', requirePagePermission('adminIngredients', 'read'), async (
 router.post('/', requirePagePermission('adminIngredients', 'write'), async (req, res) => {
   try {
     const { name, unit, quantity = 0, unitPrice = 0, reorderLevel = 0 } = req.body;
+    const ingredientName = typeof name === 'string' ? name.trim() : '';
     const recordedByName = req.user.name || '';
-    if (!name || !unit || !isNonNegativeNumber(quantity) || !isNonNegativeNumber(unitPrice) || !isNonNegativeNumber(reorderLevel)) {
+    if (!ingredientName || !unit || !isNonNegativeNumber(quantity) || !isNonNegativeNumber(unitPrice) || !isNonNegativeNumber(reorderLevel)) {
       return res.status(400).json({ success: false, message: 'Name, unit, and valid stock and price values are required' });
     }
+
+    const archivedIngredient = await Ingredient.findOne({ name: ingredientName, isArchived: true });
+    if (archivedIngredient) {
+      const restoreUpdate = {
+        $set: {
+          isArchived: false,
+          archivedAt: null,
+          archivedBy: null,
+          archivedByName: '',
+          archiveReason: '',
+          unit,
+          unitPrice: Number(unitPrice),
+          reorderLevel: Number(reorderLevel)
+        },
+        $inc: { quantity: Number(quantity) }
+      };
+      if (Number(quantity) > 0) {
+        restoreUpdate.$push = {
+          purchases: {
+            quantity: Number(quantity),
+            unitCost: Number(unitPrice),
+            supplier: recordedByName,
+            purchasedBy: req.user._id
+          }
+        };
+      }
+
+      const restoredIngredient = await Ingredient.findOneAndUpdate(
+        { _id: archivedIngredient._id, isArchived: true },
+        restoreUpdate,
+        { new: true, runValidators: true }
+      );
+      if (restoredIngredient) {
+        return res.json({
+          success: true,
+          data: restoredIngredient,
+          message: 'Archived ingredient restored to stock'
+        });
+      }
+    }
+
     const ingredient = await Ingredient.create({
-      name,
+      name: ingredientName,
       unit,
       quantity: Number(quantity),
       unitPrice: Number(unitPrice),
