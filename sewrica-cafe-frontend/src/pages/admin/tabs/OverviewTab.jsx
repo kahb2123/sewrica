@@ -380,44 +380,68 @@ const OverviewTab = ({ stats, onRefresh, refreshing = false, onNavigate }) => {
             <span className="chart-period-badge"><FiPackage aria-hidden="true" />{t('Top Items')}</span>
           </div>
           {topMenuItems.length > 0 ? (
-            <ResponsiveContainer width="100%" height={330}>
-              <BarChart
-                data={topMenuItems}
-                layout="vertical"
-                margin={{ top: 5, right: 24, left: 4, bottom: 5 }}
-              >
-                <CartesianGrid stroke="#E5E7EB" strokeDasharray="4 5" horizontal={false} />
-                <XAxis
-                  type="number"
-                  domain={[0, menuRevenueTicks[menuRevenueTicks.length - 1]]}
-                  ticks={menuRevenueTicks}
-                  tickFormatter={formatAxisThousands}
-                  tick={{ fontSize: 12, fill: '#667085' }}
-                  axisLine={{ stroke: '#D7DEE5' }}
-                  tickLine={false}
-                />
-                <YAxis
-                  type="category"
-                  dataKey="name"
-                  width={itemNameAxisWidth}
-                  interval={0}
-                  tick={{ fontSize: 12, fill: '#344054' }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip
-                  formatter={(value) => [formatCurrency(value), t('Revenue (ETB)')]}
-                  cursor={{ fill: 'rgba(245, 158, 11, 0.08)' }}
-                />
-                <Bar
-                  dataKey="revenue"
-                  name={t('Revenue (ETB)')}
-                  fill="#F59E0B"
-                  radius={[0, 7, 7, 0]}
-                  maxBarSize={26}
-                />
-              </BarChart>
-            </ResponsiveContainer>
+            <>
+              <div className="menu-revenue-desktop-chart">
+                <ResponsiveContainer width="100%" height={330}>
+                  <BarChart
+                    data={topMenuItems}
+                    layout="vertical"
+                    margin={{ top: 5, right: 24, left: 4, bottom: 5 }}
+                  >
+                    <CartesianGrid stroke="#E5E7EB" strokeDasharray="4 5" horizontal={false} />
+                    <XAxis
+                      type="number"
+                      domain={[0, menuRevenueTicks[menuRevenueTicks.length - 1]]}
+                      ticks={menuRevenueTicks}
+                      tickFormatter={formatAxisThousands}
+                      tick={{ fontSize: 12, fill: '#667085' }}
+                      axisLine={{ stroke: '#D7DEE5' }}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      type="category"
+                      dataKey="name"
+                      width={itemNameAxisWidth}
+                      interval={0}
+                      tick={{ fontSize: 12, fill: '#344054' }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <Tooltip
+                      formatter={(value) => [formatCurrency(value), t('Revenue (ETB)')]}
+                      cursor={{ fill: 'rgba(245, 158, 11, 0.08)' }}
+                    />
+                    <Bar
+                      dataKey="revenue"
+                      name={t('Revenue (ETB)')}
+                      fill="#F59E0B"
+                      radius={[0, 7, 7, 0]}
+                      maxBarSize={26}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="menu-revenue-mobile-list" aria-label={t('Top Menu Items by Revenue')}>
+                {topMenuItems.map((item, index) => {
+                  const revenue = Number(item.revenue) || 0;
+                  const percentage = menuRevenueMax
+                    ? Math.max(3, (revenue / menuRevenueMax) * 100)
+                    : 0;
+
+                  return (
+                    <div className="menu-revenue-mobile-row" key={`${item.name}-${index}`}>
+                      <div className="menu-revenue-mobile-meta">
+                        <span className="menu-revenue-mobile-name">{item.name}</span>
+                        <strong className="menu-revenue-mobile-value">{formatCurrency(revenue)}</strong>
+                      </div>
+                      <div className="menu-revenue-mobile-track" aria-hidden="true">
+                        <span style={{ width: `${percentage}%` }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
           ) : (
             <p className="overview-chart-empty">{t('No delivered item sales available')}</p>
           )}

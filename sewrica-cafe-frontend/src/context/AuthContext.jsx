@@ -76,10 +76,10 @@ export const AuthProvider = ({ children }) => {
     initializeAuth();
   }, []);
 
-  const login = async (email, password) => {
+  const login = async (email, password, portal) => {
     try {
       console.log('🔐 Login attempt:', email);
-      const data = await authService.login(email, password);
+      const data = await authService.login(email, password, portal);
       console.log('🔐 Login response:', data);
       
       if (data && data.success && data.token) {

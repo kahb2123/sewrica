@@ -270,59 +270,43 @@ router.get('/staff', async (req, res) => {
       query.role = { $in: ['cook', 'delivery', 'cashier', 'waiter', 'supply_chain', 'admin'] };
     }
     
-    const staff = await User.find(query)
+    const staff = await User.findSql(query)
       .select('-password')
       .sort({ createdAt: -1 });
-    const countPipeline = (field, activeCondition, completedCondition) => [
-      { $match: { [field]: { $ne: null } } },
-      {
-        $group: {
-          _id: referenceIdExpression(field),
-          assignedOrders: { $sum: { $cond: [activeCondition, 1, 0] } },
-          completedOrders: { $sum: { $cond: [completedCondition, 1, 0] } }
-        }
-      }
-    ];
-    const [orderCounts = {}] = await Order.aggregate([
-      {
-        $facet: {
-          chefs: countPipeline(
-            'assignedChef',
-            { $not: [{ $in: ['$status', ['ready', 'delivered', 'cancelled']] }] },
-            { $in: ['$status', ['ready', 'delivered']] }
-          ),
-          delivery: countPipeline(
-            'assignedDelivery',
-            { $not: [{ $in: ['$status', ['delivered', 'cancelled']] }] },
-            { $eq: ['$status', 'delivered'] }
-          ),
-          waiters: countPipeline(
-            'assignedWaiter',
-            {
-              $and: [
-                { $eq: ['$waiterCompletedAt', null] },
-                { $ne: ['$status', 'cancelled'] }
-              ]
-            },
-            { $ne: ['$waiterCompletedAt', null] }
-          ),
-          cashiers: countPipeline(
-            'processedBy',
-            { $ne: ['$paymentStatus', 'completed'] },
-            { $eq: ['$paymentStatus', 'completed'] }
-          )
-        }
-      }
-    ]);
+    const [orderCountRows] = await database.pool.query(`
+      SELECT 'chef' AS staff_role, assigned_chef AS staff_id,
+        SUM(CASE WHEN status NOT IN ('ready', 'delivered', 'cancelled') THEN 1 ELSE 0 END) AS assigned_orders,
+        SUM(CASE WHEN status IN ('ready', 'delivered') THEN 1 ELSE 0 END) AS completed_orders
+      FROM orders WHERE assigned_chef IS NOT NULL GROUP BY assigned_chef
+      UNION ALL
+      SELECT 'delivery' AS staff_role, assigned_delivery AS staff_id,
+        SUM(CASE WHEN status NOT IN ('delivered', 'cancelled') THEN 1 ELSE 0 END) AS assigned_orders,
+        SUM(CASE WHEN status = 'delivered' THEN 1 ELSE 0 END) AS completed_orders
+      FROM orders WHERE assigned_delivery IS NOT NULL GROUP BY assigned_delivery
+      UNION ALL
+      SELECT 'waiter' AS staff_role, assigned_waiter AS staff_id,
+        SUM(CASE WHEN waiter_completed_at IS NULL AND status <> 'cancelled' THEN 1 ELSE 0 END) AS assigned_orders,
+        SUM(CASE WHEN waiter_completed_at IS NOT NULL THEN 1 ELSE 0 END) AS completed_orders
+      FROM orders WHERE assigned_waiter IS NOT NULL GROUP BY assigned_waiter
+      UNION ALL
+      SELECT 'cashier' AS staff_role, processed_by AS staff_id,
+        SUM(CASE WHEN payment_status <> 'completed' THEN 1 ELSE 0 END) AS assigned_orders,
+        SUM(CASE WHEN payment_status = 'completed' THEN 1 ELSE 0 END) AS completed_orders
+      FROM orders WHERE processed_by IS NOT NULL GROUP BY processed_by
+    `);
 
-    const toCountMap = (rows = []) =>
-      new Map(rows.map((row) => [String(row._id), row]));
+    const toCountMap = (role) => new Map(orderCountRows
+      .filter((row) => row.staff_role === role)
+      .map((row) => [String(row.staff_id), {
+        assignedOrders: Number(row.assigned_orders) || 0,
+        completedOrders: Number(row.completed_orders) || 0
+      }]));
     const countsByRole = {
-      cook: toCountMap(orderCounts.chefs),
-      chef: toCountMap(orderCounts.chefs),
-      delivery: toCountMap(orderCounts.delivery),
-      waiter: toCountMap(orderCounts.waiters),
-      cashier: toCountMap(orderCounts.cashiers)
+      cook: toCountMap('chef'),
+      chef: toCountMap('chef'),
+      delivery: toCountMap('delivery'),
+      waiter: toCountMap('waiter'),
+      cashier: toCountMap('cashier')
     };
     const staffWithCounts = staff.map((member) => {
       const counts = countsByRole[member.role]?.get(String(member._id));

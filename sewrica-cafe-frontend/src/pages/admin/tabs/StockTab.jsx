@@ -487,7 +487,7 @@ const StockTab = ({ readOnly = false, initialDemoMode = false, lockDemoMode = fa
         setIngredients((current) => [...current, response.data].sort((a, b) => a.name.localeCompare(b.name)));
         setNewIngredient(emptyNewIngredient);
         setPurchase(emptyPurchase);
-        toast.success(`${response.data.name} added to stock`);
+        toast.success(response.message || `${response.data.name} added to stock`);
         loadData(false);
       } catch (error) {
         toast.error(error.message || 'Failed to add the ingredient');

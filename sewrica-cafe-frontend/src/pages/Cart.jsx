@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useStripe, useElements, CardElement } from '@stripe/react-stripe-js';
 import { 
   FaShoppingCart, FaTrash, FaPlus, FaMinus, 
@@ -21,6 +21,7 @@ import './Cart.css';
 
 const Cart = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
   const { language, t } = useLanguage();
   const { cartCount: _cartCount, cartTotal: _cartTotal, cartItems: _hookCartItems, refreshCart: _refreshCart } = useCartCount();
@@ -42,7 +43,7 @@ const Cart = () => {
     floor: '2nd Floor',
     additionalInfo: '',
     tableNumber: '',
-    deliveryMethod: 'delivery',
+    deliveryMethod: location.state?.deliveryMethod || 'delivery',
     paymentMethod: 'cash',
     deliveryTime: 'asap'
   });
@@ -76,6 +77,29 @@ const Cart = () => {
 
   useEffect(() => {
     loadCartItems();
+  }, []);
+
+  useEffect(() => {
+    const syncCartItems = () => {
+      try {
+        setCartItems(JSON.parse(localStorage.getItem('cart')) || []);
+      } catch (error) {
+        console.error('Error syncing cart:', error);
+        setCartItems([]);
+      }
+    };
+
+    window.addEventListener('cartUpdated', syncCartItems);
+    return () => window.removeEventListener('cartUpdated', syncCartItems);
+  }, []);
+
+  useEffect(() => {
+    const syncDeliveryMethod = (event) => {
+      setCustomerInfo((previous) => ({ ...previous, deliveryMethod: event.detail }));
+    };
+
+    window.addEventListener('deliveryMethodUpdated', syncDeliveryMethod);
+    return () => window.removeEventListener('deliveryMethodUpdated', syncDeliveryMethod);
   }, []);
 
   useEffect(() => {
@@ -158,6 +182,10 @@ const Cart = () => {
       ...customerInfo,
       [name]: value
     });
+    if (name === 'deliveryMethod') {
+      setFormErrors({});
+      window.dispatchEvent(new CustomEvent('deliveryMethodUpdated', { detail: value }));
+    }
     
     if (formErrors[name]) {
       setFormErrors({
@@ -169,17 +197,19 @@ const Cart = () => {
 
   const validateForm = () => {
     const errors = {};
-    
-    if (customerInfo.deliveryMethod !== 'dine-in' && !customerInfo.name.trim()) {
-      errors.name = t('Name is required');
-    }
 
     if (customerInfo.deliveryMethod === 'dine-in' && !customerInfo.tableNumber.trim()) {
       errors.tableNumber = t('Table number is required');
     }
-    
-    if (customerInfo.phone.trim() && !/^\+?[0-9]{10,15}$/.test(customerInfo.phone.replace(/\s/g, ''))) {
+
+    if (customerInfo.deliveryMethod === 'delivery' && !customerInfo.phone.trim()) {
+      errors.phone = t('Phone number is required for delivery');
+    } else if (customerInfo.phone.trim() && !/^\+?[0-9]{10,15}$/.test(customerInfo.phone.replace(/\s/g, ''))) {
       errors.phone = t('Invalid phone number');
+    }
+
+    if (customerInfo.deliveryMethod === 'delivery' && !customerInfo.building.trim()) {
+      errors.building = t('Building is required for delivery');
     }
     
     // Validate card payment
@@ -402,7 +432,7 @@ const Cart = () => {
               <Link to="/menu" className="btn-primary">
                 <MdRestaurantMenu /> {t('Browse Menu')}
               </Link>
-              <Link to="/" className="btn-secondary">
+              <Link to="/home" className="btn-secondary">
                 <FaArrowLeft /> {t('Go Home')}
               </Link>
             </div>
@@ -525,7 +555,7 @@ const Cart = () => {
                     <span>ETB {calculateSubtotal().toFixed(2)}</span>
                   </div>
                   <div className="summary-row">
-                    <span>{t('Delivery Fee')}</span>
+                    <span>{customerInfo.deliveryMethod === 'pickup' ? t('Pickup') : t('Delivery Fee')}</span>
                     <span className="free-delivery">{t('FREE')}</span>
                   </div>
                   <div className="summary-row total">
@@ -536,7 +566,11 @@ const Cart = () => {
                 
                 <div className="delivery-note">
                   <FaRegClock className="note-icon" />
-                  <p>{t('Free delivery • Estimated time: 30-45 minutes')}</p>
+                  <p>
+                    {customerInfo.deliveryMethod === 'pickup'
+                      ? `${t('Pickup Location')}: ${t('Megenagna, Metebaber Building, 2nd Floor')}`
+                      : t('Free delivery • Estimated time: 30-45 minutes')}
+                  </p>
                 </div>
               </div>
             </div>
@@ -612,7 +646,7 @@ const Cart = () => {
                   {customerInfo.deliveryMethod !== 'dine-in' && (
                     <div className="form-group">
                       <label>
-                        <FaUser /> {t('Full Name *')}
+                        <FaUser /> {t('Full Name')}
                       </label>
                       <input
                         type="text"
@@ -621,7 +655,6 @@ const Cart = () => {
                         onChange={handleInputChange}
                         className={formErrors.name ? 'error' : ''}
                         placeholder={t('Enter your full name')}
-                        required
                       />
                       {formErrors.name && <span className="error-message">{formErrors.name}</span>}
                     </div>
@@ -648,7 +681,7 @@ const Cart = () => {
                   <div className="form-row">
                     <div className="form-group">
                       <label>
-                        <FaPhone /> {t('Phone Number *')}
+                        <FaPhone /> {t(customerInfo.deliveryMethod === 'delivery' ? 'Phone Number *' : 'Phone Number')}
                       </label>
                       <input
                         type="tel"
@@ -657,7 +690,7 @@ const Cart = () => {
                         onChange={handleInputChange}
                         className={formErrors.phone ? 'error' : ''}
                         placeholder="+251 911 234 567"
-                        required
+                        required={customerInfo.deliveryMethod === 'delivery'}
                       />
                       {formErrors.phone && <span className="error-message">{formErrors.phone}</span>}
                     </div>
@@ -688,14 +721,13 @@ const Cart = () => {
                     
                     <div className="form-row">
                       <div className="form-group">
-                        <label>{t('Area *')}</label>
+                        <label>{t('Area')}</label>
                         <input
                           type="text"
                           name="area"
                           value={customerInfo.area}
                           onChange={handleInputChange}
                           placeholder={t('e.g., Megenagna')}
-                          required
                         />
                       </div>
                       <div className="form-group">
@@ -705,33 +737,33 @@ const Cart = () => {
                           name="building"
                           value={customerInfo.building}
                           onChange={handleInputChange}
+                          className={formErrors.building ? 'error' : ''}
                           placeholder={t('Building name')}
                           required
                         />
+                        {formErrors.building && <span className="error-message">{formErrors.building}</span>}
                       </div>
                     </div>
 
                     <div className="form-row">
                       <div className="form-group">
-                        <label>{t('Floor/Office *')}</label>
+                        <label>{t('Floor/Office')}</label>
                         <input
                           type="text"
                           name="floor"
                           value={customerInfo.floor}
                           onChange={handleInputChange}
                           placeholder={t('e.g., 2nd Floor')}
-                          required
                         />
                       </div>
                       <div className="form-group">
-                        <label>{t('City *')}</label>
+                        <label>{t('City')}</label>
                         <input
                           type="text"
                           name="city"
                           value={customerInfo.city}
                           onChange={handleInputChange}
                           placeholder={t('Addis Ababa')}
-                          required
                         />
                       </div>
                     </div>
@@ -923,7 +955,9 @@ const Cart = () => {
                   </button>
                   
                   <p className="secure-checkout-note">
-                    <FaCheckCircle /> {t('Secure checkout • Free delivery • Easy returns')}
+                    <FaCheckCircle /> {t(customerInfo.deliveryMethod === 'pickup'
+                      ? 'Secure checkout • Pickup at restaurant • Easy returns'
+                      : 'Secure checkout • Free delivery • Easy returns')}
                   </p>
                 </div>
               </div>
@@ -953,7 +987,7 @@ const Cart = () => {
                     <span>ETB {calculateSubtotal().toFixed(2)}</span>
                   </div>
                   <div className="review-total-row">
-                    <span>{t('Delivery')}</span>
+                    <span>{customerInfo.deliveryMethod === 'pickup' ? t('Pickup') : t('Delivery')}</span>
                     <span className="free-delivery">{t('FREE')}</span>
                   </div>
                   <div className="review-total-row grand-total">

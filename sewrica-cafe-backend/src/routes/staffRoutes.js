@@ -8,6 +8,7 @@ const { isValidObjectId } = require('../utils/ids');
 const { updateOrderStatus } = require('../controllers/orderController');
 const Order = require('../models/Order');
 const User = require('../models/User');
+const MenuItem = require('../models/MenuItem');
 const MAX_STAFF_BATCH_ORDER_COUNT = 500;
 
 const normalizeLocation = (value) => String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -59,7 +60,7 @@ router.get('/:role',
       return res.status(400).json({ message: 'Invalid role' });
     }
 
-    const staff = await User.find({
+    const staff = await User.findSql({
       role: role,
       isActive: true
     }).select('name email phone profileImageUrl role isActive');
@@ -1045,16 +1046,52 @@ router.get('/orders/kitchen',
   async (req, res) => {
     try {
       const QUEUE_STATUSES = ['pending', 'confirmed', 'preparing', 'cooking'];
-      const orders = await Order.find({
+      const orders = await Order.findSql({
         status: { $in: QUEUE_STATUSES },
-      })
-        .sort({ createdAt: 1 })
-        .populate('assignedChef', 'name')
-        .populate('assignedDelivery', 'name')
-        .populate('assignedWaiter', 'name')
-        .populate('items.menuItem');
+      }).sort({ createdAt: 1 });
+      const getReferenceId = (value) => (
+        value && typeof value === 'object' ? value._id || value.id : value
+      );
+      const staffIds = [...new Set(orders.flatMap((order) => [
+        order.assignedChef,
+        order.assignedDelivery,
+        order.assignedWaiter
+      ]).filter(Boolean).map((id) => String(getReferenceId(id))))];
+      const menuItemIds = [...new Set(orders.flatMap((order) => order.items || [])
+        .map((item) => getReferenceId(item.menuItem))
+        .filter(Boolean)
+        .map(String))];
+      const [staff, menuItems] = await Promise.all([
+        staffIds.length
+          ? User.findSql({ _id: { $in: staffIds } }, '_id name').lean()
+          : [],
+        menuItemIds.length
+          ? MenuItem.findSql({ _id: { $in: menuItemIds } }).lean()
+          : []
+      ]);
+      const staffById = new Map(staff.map((member) => [String(member._id), {
+        _id: member._id,
+        name: member.name
+      }]));
+      const menuItemsById = new Map(menuItems.map((item) => [String(item._id), item]));
+      const populatedOrders = orders.map((order) => {
+        const orderData = order.toObject();
+        orderData.orderNumber = order.dailyOrderNumber || order.orderNumber;
+        for (const field of ['assignedChef', 'assignedDelivery', 'assignedWaiter']) {
+          const staffId = getReferenceId(orderData[field]);
+          orderData[field] = staffId ? staffById.get(String(staffId)) || null : null;
+        }
+        orderData.items = (orderData.items || []).map((item) => {
+          const menuItemId = getReferenceId(item.menuItem);
+          return {
+            ...item,
+            menuItem: menuItemId ? menuItemsById.get(String(menuItemId)) || null : null
+          };
+        });
+        return orderData;
+      });
 
-      res.json(orders || []);
+      res.json(populatedOrders);
     } catch (error) {
       console.error('Kitchen orders fetch error:', error);
       res.status(500).json({ message: 'Failed to fetch kitchen orders' });
@@ -1083,17 +1120,34 @@ router.post('/orders/:orderId/assign-chef',
       }
 
       order.assignedChef = chefId;
+      if (!order.assignedAt) order.assignedAt = {};
+      order.assignedAt.chef = new Date();
       order.status = 'confirmed';
       await order.save();
 
+      const updated = await Order.findById(orderId)
+        .populate('assignedChef', 'name email')
+        .populate('assignedDelivery', 'name');
+
       const io = req.app.get('io');
       if (io) {
+        io.to(`chef-${chefId}`).emit('order-assigned', {
+          orderId: order._id,
+          orderNumber: order.dailyOrderNumber || order.orderNumber,
+          customerName: order.customerName,
+          customerPhone: order.customerPhone,
+          totalAmount: order.totalAmount,
+          items: order.items.map((item) => ({ name: item.name, quantity: item.quantity })),
+          assignedAt: order.assignedAt.chef
+        });
+        io.to('staff-admin').emit('staff-task-assigned', {
+          orderId: order._id,
+          orderNumber: order.dailyOrderNumber || order.orderNumber,
+          role: 'chef',
+          staffName: updated.assignedChef?.name
+        });
         io.to(`order-${order._id}`).emit('order-updated', { orderId: order._id, assignedChef: chefId, status: 'confirmed' });
       }
-
-      const updated = await Order.findById(orderId)
-        .populate('assignedChef', 'name')
-        .populate('assignedDelivery', 'name');
 
       res.json({ success: true, message: 'Chef assigned', order: updated });
     } catch (error) {
@@ -1159,6 +1213,12 @@ router.post('/orders/:orderId/assign-delivery',
             totalAmount: order.totalAmount,
             items: order.items.map((item) => ({ name: item.name, quantity: item.quantity })),
             assignedAt: order.assignedAt.delivery
+          });
+          io.to('staff-admin').emit('staff-task-assigned', {
+            orderId: order._id,
+            orderNumber: order.dailyOrderNumber || order.orderNumber,
+            role: 'delivery',
+            staffName: delivery.name
           });
         }
         io.to('staff-admin').to('staff-cashier').emit('order-updated', {
@@ -1237,6 +1297,12 @@ router.post('/orders/:orderId/assign-waiter',
             orderId: order._id,
             orderNumber: order.dailyOrderNumber || order.orderNumber,
             waiterName: waiter.name
+          });
+          io.to('staff-admin').emit('staff-task-assigned', {
+            orderId: order._id,
+            orderNumber: order.dailyOrderNumber || order.orderNumber,
+            role: 'waiter',
+            staffName: waiter.name
           });
         }
         io.to('staff-admin').to('staff-cashier').emit('order-updated', {

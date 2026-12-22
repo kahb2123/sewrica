@@ -30,6 +30,7 @@ const allowedOrigins = [...new Set([
   'https://sewrica-cafe-backend.onrender.com',
   'https://sewrica.com',
   'https://www.sewrica.com',
+  'https://staff.sewrica.com',
   
   // Local development URLs (any port)
   'http://localhost:5173',

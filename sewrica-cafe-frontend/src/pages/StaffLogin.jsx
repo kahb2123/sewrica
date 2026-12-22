@@ -1,12 +1,14 @@
 // src/pages/StaffLogin.jsx (updated redirect logic)
 import React, { useState } from 'react';
 import { toast } from 'react-toastify';
-import { authService } from '../services/api';
 import { useLanguage } from '../context/useLanguage';
+import { useAuth } from '../context/AuthContext';
+import { getStaffPortalPath } from '../utils/domainHelper';
 import './StaffLogin.css';
 
 const StaffLogin = () => {
   const { t } = useLanguage();
+  const { login, logout } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -19,7 +21,7 @@ const StaffLogin = () => {
     try {
       console.log('Attempting login with:', email);
       
-      const result = await authService.login(email, password);
+      const result = await login(email, password, 'staff');
       console.log('Login result:', result);
       
       if (result && result.success) {
@@ -31,24 +33,20 @@ const StaffLogin = () => {
          if (user && ['cook', 'chef', 'delivery', 'cashier', 'waiter', 'admin', 'supply_chain'].includes(user.role)) {
           toast.success(`Welcome back, ${user.name}!`);
           
-          const permData = await authService.getPermissions();
-          const pageAccess = permData.pageAccess || {};
           let redirectPath = '/staff/dashboard';
           
-           if (pageAccess.adminDashboard?.canRead && user.role !== 'supply_chain') {
+           if (user.role === 'admin') {
              redirectPath = '/admin';
            } else if (user.role === 'supply_chain') {
              redirectPath = '/supply-chain';
-           } else if (pageAccess.staffDashboard?.canRead) {
-            redirectPath = '/staff/dashboard';
           }
           
           console.log('Redirecting to:', redirectPath);
-          window.location.href = redirectPath;
+          window.location.href = getStaffPortalPath(redirectPath);
           
         } else {
           toast.error('This portal is for staff only. Please use customer login.');
-          authService.logout();
+          logout();
         }
       } else {
         toast.error(result?.error || 'Login failed');
@@ -129,11 +127,7 @@ const StaffLogin = () => {
         <div className="login-footer">
           <p>{t('Authorized personnel only')}</p>
           <div className="login-links">
-            <a href="/">← {t('Back to Customer Site')}</a>
-            <span className="separator">|</span>
-            <a href="/login">{t('Customer Login')}</a>
-            <span className="separator">|</span>
-            <a href="/supply-chain-demo">View Supply Chain Demo</a>
+            <a href="https://sewrica.com">← {t('Back to Customer Site')}</a>
           </div>
         </div>
       </div>

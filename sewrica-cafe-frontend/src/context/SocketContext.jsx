@@ -202,6 +202,15 @@ export const SocketProvider = ({ children }) => {
     return undefined;
   };
 
+  const onStaffTaskAssigned = (callback) => {
+    if (socket) {
+      const handleStaffTaskAssigned = (data) => callback(data);
+      socket.on('staff-task-assigned', handleStaffTaskAssigned);
+      return () => socket.off('staff-task-assigned', handleStaffTaskAssigned);
+    }
+    return undefined;
+  };
+
   const onChefAccepted = (callback) => {
     if (socket) {
       socket.on('chef-accepted', (data) => {
@@ -276,6 +285,7 @@ export const SocketProvider = ({ children }) => {
     onOrderStatusUpdate,
     onNewOrder,
     onOrderAssigned,
+    onStaffTaskAssigned,
     onChefAccepted,
     onOrderReady,
     onDeliveryAccepted,

@@ -1,6 +1,5 @@
 // src/pages/admin/components/Sidebar.jsx
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
 import { useLanguage } from '../../../context/useLanguage';
 import './Sidebar.css';
@@ -11,11 +10,9 @@ const Sidebar = ({
   mobileMenuOpen,
   collapsed,
   onToggleCollapse,
-  user,
   onClose
 }) => {
-  const navigate = useNavigate();
-  const { canReadPage } = useAuth();
+  const { user, canReadPage } = useAuth();
   const { t } = useLanguage();
 
   const menuItems = [
@@ -76,21 +73,6 @@ const Sidebar = ({
           ))}
         </ul>
 
-        <div className="sidebar-footer">
-          <div className="user-info">
-            <span className="user-name">{user?.name || 'Admin'}</span>
-            <span className="user-role">{user?.role || 'admin'}</span>
-          </div>
-          <button
-            className="logout-btn"
-            onClick={() => navigate('/')}
-            aria-label={t('Back to Site')}
-            title={collapsed ? t('Back to Site') : undefined}
-          >
-            <span aria-hidden="true">←</span>
-            <span className="sidebar-logout-label">{t('Back to Site')}</span>
-          </button>
-        </div>
       </div>
 
       {mobileMenuOpen && (

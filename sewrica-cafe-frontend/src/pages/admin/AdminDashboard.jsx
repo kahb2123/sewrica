@@ -47,13 +47,16 @@ const getAdminTabFromSearch = (search) => {
 };
 
 const AdminDashboard = () => {
-  const { user, isAuthenticated, canReadPage, canWritePage } = useAuth();
-  const { t } = useLanguage();
+  const { user, isAuthenticated, canReadPage, canWritePage, logout } = useAuth();
+  const { language, languages, setLanguage, t } = useLanguage();
   const location = useLocation();
   const navigate = useNavigate();
-  const { onNewOrder, connected } = useSocket();
+  const { onNewOrder, onStaffTaskAssigned, connected } = useSocket();
   const hasAdminDashboardAccess = canReadPage('adminDashboard');
   const isTvMode = new URLSearchParams(location.search).get('mode') === 'tv';
+  const languageCodes = Object.keys(languages);
+  const currentLanguageIndex = languageCodes.indexOf(language);
+  const nextLanguage = languageCodes[(currentLanguageIndex + 1) % languageCodes.length];
   const [activeTab, setActiveTab] = useState(
     isTvMode ? 'kitchen' : getAdminTabFromSearch(location.search)
   );
@@ -72,6 +75,11 @@ const AdminDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [refreshingStats, setRefreshingStats] = useState(false);
   const dashboardStatsLoaded = useRef(false);
+
+  const handleLogout = () => {
+    logout();
+    navigate('/staff-login');
+  };
 
   useEffect(() => {
     setActiveTab(isTvMode ? 'kitchen' : getAdminTabFromSearch(location.search));
@@ -93,6 +101,15 @@ const AdminDashboard = () => {
       };
     }
   }, [connected, activeTab, onNewOrder]);
+
+  useEffect(() => {
+    if (!connected || !onStaffTaskAssigned) return undefined;
+
+    return onStaffTaskAssigned((data) => {
+      const taskType = data.role ? ` (${data.role})` : '';
+      toast.info(`Order #${data.orderNumber} assigned to ${data.staffName}${taskType}`);
+    });
+  }, [connected, onStaffTaskAssigned]);
 
   // Check if user is admin - FIXED
   useEffect(() => {
@@ -122,12 +139,12 @@ const AdminDashboard = () => {
     }
     
     console.log('✅ Admin access granted');
-    if (isTvMode) {
+    if (isTvMode || getAdminTabFromSearch(location.search) !== 'overview') {
       setLoading(false);
       return;
     }
     fetchDashboardStats();
-  }, [user, isAuthenticated, navigate, isTvMode, hasAdminDashboardAccess]);
+  }, [user, isAuthenticated, navigate, isTvMode, hasAdminDashboardAccess, location.search]);
 
   const handleMenuClick = (tab) => {
     if (tab !== activeTab) {
@@ -264,12 +281,44 @@ const renderContent = () => {
           mobileMenuOpen={mobileMenuOpen}
           collapsed={sidebarCollapsed}
           onToggleCollapse={() => setSidebarCollapsed((collapsed) => !collapsed)}
-          user={user}
           onClose={() => setMobileMenuOpen(false)}
         />
       )}
 
       <div className="admin-content">
+        {!isTvMode && (
+          <header className="admin-page-header">
+            <div className="admin-page-header-brand">
+              <img src="/images/sewrica-logo.jpg" alt="" />
+              <div>
+                <span className="admin-page-header-title">SEWRICA</span>
+                <span className="admin-page-header-subtitle">{t('Admin Panel')}</span>
+              </div>
+            </div>
+            <div className="admin-page-header-actions">
+              <button
+                type="button"
+                className="admin-header-language-btn"
+                onClick={() => setLanguage(nextLanguage)}
+                aria-label={`${t('Language')}: ${languages[language].label}`}
+                title={`${t('Language')}: ${languages[language].label}`}
+              >
+                <span aria-hidden="true">🌐</span>
+                <span>{language.toUpperCase()}</span>
+              </button>
+              <button
+                type="button"
+                className="admin-header-logout-btn"
+                onClick={handleLogout}
+                aria-label={t('Logout')}
+                title={t('Logout')}
+              >
+                <span aria-hidden="true">↪</span>
+                <span className="admin-header-logout-label">{t('Logout')}</span>
+              </button>
+            </div>
+          </header>
+        )}
         {renderContent()}
       </div>
     </div>
