@@ -11,6 +11,7 @@ import { toast } from 'react-toastify';
 import { authService } from '../services/api';
 import { useAuth } from '../context/AuthContext'; // ✅ ADD THIS IMPORT
 import { useLanguage } from '../context/useLanguage';
+import { getStaffPortalPath } from '../utils/domainHelper';
 import './Login.css';
 
 const getSafeReturnTo = (value) => {
@@ -152,7 +153,15 @@ const Login = () => {
     
     try {
       if (isLogin) {
-        const result = await login(formData.email, formData.password, 'customer');
+        let result = await login(formData.email, formData.password, 'customer');
+
+        if (result?.error === 'Staff accounts must use the staff portal') {
+          result = await login(formData.email, formData.password, 'staff');
+          if (result?.success) {
+            window.location.href = getStaffPortalPath('/');
+            return;
+          }
+        }
         
         if (result && result.success) {
           toast.success(`Welcome back, ${result.user.name || 'User'}!`);
