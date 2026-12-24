@@ -3,6 +3,11 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const deleteLocalFile = require('../utils/deleteLocalFile');
 
+const findUserByEmail = (email) => {
+  const escapedEmail = String(email || '').trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return User.findOne({ email: new RegExp(`^${escapedEmail}$`, 'i') });
+};
+
 // Generate JWT Token
 const generateToken = (id) => {
   return jwt.sign({ id }, process.env.JWT_SECRET, {
@@ -16,9 +21,10 @@ const generateToken = (id) => {
 const registerUser = async (req, res) => {
   try {
     const { name, email, password, phone } = req.body;
+    const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
 
     // Check if user exists
-    const userExists = await User.findOne({ email });
+    const userExists = await findUserByEmail(normalizedEmail);
     if (userExists) {
       return res.status(400).json({ message: 'User already exists' });
     }
@@ -30,7 +36,7 @@ const registerUser = async (req, res) => {
     // Create user
     const user = await User.create({
       name,
-      email,
+      email: normalizedEmail,
       password: hashedPassword, // Store hashed password
       phone
     });
@@ -55,7 +61,7 @@ const loginUser = async (req, res) => {
     const { email, password, portal } = req.body;
 
     // Find user by email (include password field)
-    const user = await User.findOne({ email }).select('+password');
+    const user = await findUserByEmail(email).select('+password');
 
     if (!user) {
       return res.status(401).json({ message: 'Invalid email or password' });

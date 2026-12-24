@@ -26,18 +26,19 @@ const StaffLogin = () => {
       
       if (result && result.success) {
         const user = result.user;
+        const role = user?.role?.toLowerCase();
         console.log('Logged in user:', user);
-        console.log('User role:', user?.role);
+        console.log('User role:', role);
         
          // Check if user is staff (not customer)
-         if (user && ['cook', 'chef', 'delivery', 'cashier', 'waiter', 'admin', 'supply_chain'].includes(user.role)) {
+         if (user && ['cook', 'chef', 'delivery', 'cashier', 'waiter', 'admin', 'supply_chain'].includes(role)) {
           toast.success(`Welcome back, ${user.name}!`);
           
           let redirectPath = '/staff/dashboard';
           
-           if (user.role === 'admin') {
+           if (role === 'admin') {
              redirectPath = '/admin';
-           } else if (user.role === 'supply_chain') {
+           } else if (role === 'supply_chain') {
              redirectPath = '/supply-chain';
           }
           
