@@ -3706,10 +3706,15 @@
   object-fit: cover;
 }
 
-.menu-page .menu-card-image img,
-.menu-page .menu-card:hover .menu-card-image img {
+.menu-page .menu-card-image img {
+  transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1), filter 0.3s ease;
   transform: none;
   filter: none;
+}
+
+.menu-page .menu-card:hover .menu-card-image img {
+  transform: translateY(-3px) scale(1.08) rotate(4deg);
+  filter: saturate(1.08) contrast(1.03);
 }
 
 .menu-page .image-fallback {
