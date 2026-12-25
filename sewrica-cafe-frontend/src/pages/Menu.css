@@ -3987,3 +3987,415 @@
   background: white;
   box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.15);
 }
+
+/* Sewrica curved item detail modal */
+.menu-page .modal-overlay {
+  padding: 20px !important;
+  background: rgba(4, 44, 42, 0.72) !important;
+}
+
+.menu-page .modal-content {
+  width: 100% !important;
+  max-width: 820px !important;
+  max-height: 90vh !important;
+  border-radius: 24px !important;
+  overflow: hidden !important;
+  background: linear-gradient(135deg, var(--sewrica-dark) 0%, var(--sewrica-teal) 60%, var(--sewrica-teal-light) 100%) !important;
+  box-shadow: 0 24px 60px rgba(4, 44, 42, 0.4) !important;
+}
+
+.menu-page .modal-grid {
+  display: grid !important;
+  grid-template-columns: 40% 60% !important;
+  min-height: 540px;
+  max-height: 90vh;
+}
+
+.menu-page .modal-image-section {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: auto !important;
+  min-height: 540px !important;
+  padding: 36px 24px;
+  overflow: hidden;
+  background: linear-gradient(135deg, var(--sewrica-dark) 0%, var(--sewrica-teal) 60%, var(--sewrica-teal-light) 100%) !important;
+}
+
+.menu-page .modal-image-section img,
+.menu-page .modal-image-fallback {
+  width: 230px !important;
+  height: 230px !important;
+  max-width: 100%;
+  flex: 0 0 230px;
+  border: 4px solid var(--sewrica-gold) !important;
+  border-radius: 50% !important;
+  object-fit: cover;
+  box-shadow: 0 14px 30px rgba(4, 44, 42, 0.45);
+}
+
+.menu-page .modal-image-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--sewrica-gold);
+  background: rgba(255, 255, 255, 0.12) !important;
+  font-size: 5rem !important;
+}
+
+.menu-page .modal-signature-badge {
+  top: 24px !important;
+  left: 24px !important;
+  padding: 8px 14px !important;
+  background: var(--sewrica-gold) !important;
+  color: var(--sewrica-dark) !important;
+  box-shadow: 0 6px 16px rgba(4, 44, 42, 0.2) !important;
+  font-size: 0.8rem !important;
+}
+
+.menu-page .modal-close {
+  top: 16px !important;
+  right: 16px !important;
+  width: 42px !important;
+  height: 42px !important;
+  background: #f0f5f5 !important;
+  color: var(--sewrica-dark) !important;
+  box-shadow: 0 4px 12px rgba(4, 44, 42, 0.12) !important;
+}
+
+.menu-page .modal-close:hover {
+  background: var(--sewrica-teal) !important;
+  color: var(--sewrica-white) !important;
+  transform: rotate(90deg) !important;
+}
+
+.menu-page .modal-details-section {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  max-height: 90vh !important;
+  padding: 40px 32px 28px !important;
+  overflow-y: auto !important;
+  border-top-left-radius: 65px;
+  background: var(--sewrica-white) !important;
+  scrollbar-color: var(--sewrica-gold) #f0f5f5 !important;
+}
+
+.menu-page .modal-details-container {
+  min-height: 100% !important;
+  gap: 16px !important;
+  padding-bottom: 4px !important;
+}
+
+.menu-page .modal-title {
+  color: var(--sewrica-teal) !important;
+  font-size: 1.75rem !important;
+  line-height: 1.2;
+}
+
+.menu-page .modal-title-am {
+  margin: 0 !important;
+  color: var(--sewrica-gold) !important;
+  font-size: 1.05rem !important;
+}
+
+.menu-page .modal-rating {
+  gap: 8px !important;
+  padding: 8px 13px !important;
+  border-radius: 999px !important;
+  background: var(--sewrica-gold-soft) !important;
+}
+
+.menu-page .modal-stars {
+  gap: 3px !important;
+}
+
+.menu-page .modal-stars svg {
+  color: var(--sewrica-gold) !important;
+  font-size: 1rem !important;
+}
+
+.menu-page .modal-stars .star-empty {
+  color: #d7dede !important;
+}
+
+.menu-page .modal-rating-value {
+  color: var(--sewrica-dark) !important;
+  font-size: 0.9rem !important;
+}
+
+.menu-page .modal-description {
+  margin: 0 !important;
+  padding: 0 0 14px !important;
+  border-bottom: 1px solid #dce7e7 !important;
+  color: #4b6261 !important;
+  font-size: 0.95rem !important;
+  line-height: 1.65 !important;
+}
+
+.menu-page .modal-info-cards {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  align-items: stretch !important;
+  gap: 10px !important;
+  margin: 0 !important;
+}
+
+.menu-page .info-card {
+  min-width: 0;
+  min-height: 94px;
+  height: auto !important;
+  padding: 12px 8px !important;
+  border: 1px solid #e6efef !important;
+  border-radius: 16px !important;
+  background: #f7fafa !important;
+  box-shadow: none !important;
+}
+
+.menu-page .info-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(6, 102, 100, 0.25) !important;
+  background: #eaf4f4 !important;
+}
+
+.menu-page .info-card-label {
+  margin-bottom: 8px !important;
+  color: #718382 !important;
+  font-size: 0.65rem !important;
+  letter-spacing: 0.06em;
+}
+
+.menu-page .info-card-value {
+  gap: 5px !important;
+  color: var(--sewrica-teal) !important;
+  font-size: 0.95rem !important;
+  line-height: 1.25;
+}
+
+.menu-page .info-card-value.price {
+  color: var(--sewrica-teal) !important;
+  font-size: 1rem !important;
+}
+
+.menu-page .info-card-value.spice {
+  color: var(--sewrica-teal) !important;
+}
+
+.menu-page .info-icon {
+  color: var(--sewrica-gold) !important;
+  font-size: 1rem !important;
+}
+
+.menu-page .modal-ingredients {
+  margin: 0 !important;
+}
+
+.menu-page .ingredients-title {
+  margin-bottom: 10px !important;
+  color: var(--sewrica-teal) !important;
+  font-size: 1.05rem !important;
+}
+
+.menu-page .ingredients-title::after {
+  height: 1px !important;
+  background: linear-gradient(90deg, var(--sewrica-gold), transparent) !important;
+}
+
+.menu-page .ingredients-grid {
+  gap: 8px !important;
+}
+
+.menu-page .ingredient-item {
+  gap: 8px !important;
+  padding: 8px 10px !important;
+  border-radius: 12px !important;
+  background: #f7fafa !important;
+}
+
+.menu-page .ingredient-check {
+  color: var(--sewrica-teal) !important;
+}
+
+.menu-page .ingredient-item span {
+  color: #4b6261 !important;
+  font-size: 0.85rem !important;
+}
+
+.menu-page .modal-special-instructions input {
+  padding: 12px 14px !important;
+  border: 1px solid #dce7e7 !important;
+  border-radius: 14px !important;
+  background: var(--sewrica-white) !important;
+  color: var(--sewrica-dark) !important;
+}
+
+.menu-page .modal-special-instructions input:focus {
+  border-color: var(--sewrica-teal) !important;
+  box-shadow: 0 0 0 3px rgba(6, 102, 100, 0.14) !important;
+}
+
+.menu-page .modal-cart-section {
+  position: sticky !important;
+  bottom: 0 !important;
+  z-index: 3 !important;
+  align-items: stretch !important;
+  gap: 10px !important;
+  margin-top: auto !important;
+  padding: 14px 0 0 !important;
+  border-top: 1px solid #dce7e7 !important;
+  background: var(--sewrica-white) !important;
+  box-shadow: none !important;
+}
+
+.menu-page .quantity-control {
+  flex: 0 0 auto !important;
+  gap: 5px !important;
+  padding: 5px !important;
+  border: 1px solid var(--sewrica-dark) !important;
+  border-radius: 999px !important;
+  background: var(--sewrica-dark) !important;
+}
+
+.menu-page .quantity-control-btn {
+  width: 38px !important;
+  height: 38px !important;
+  border: 0 !important;
+  background: var(--sewrica-gold) !important;
+  color: var(--sewrica-dark) !important;
+  font-size: 0.9rem !important;
+  box-shadow: none !important;
+}
+
+.menu-page .quantity-control-btn:hover {
+  border: 0 !important;
+  background: var(--sewrica-white) !important;
+  color: var(--sewrica-dark) !important;
+  transform: scale(1.05);
+}
+
+.menu-page .quantity-display {
+  min-width: 28px !important;
+  color: var(--sewrica-white) !important;
+  font-size: 1rem !important;
+}
+
+.menu-page .modal-add-to-cart-btn {
+  min-width: 0 !important;
+  min-height: 48px;
+  padding: 12px 16px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: linear-gradient(135deg, var(--sewrica-teal) 0%, var(--sewrica-dark) 100%) !important;
+  color: var(--sewrica-white) !important;
+  font-size: 0.9rem !important;
+  box-shadow: 0 6px 16px rgba(4, 44, 42, 0.2) !important;
+}
+
+.menu-page .modal-add-to-cart-btn:hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--sewrica-teal-light) 0%, var(--sewrica-teal) 100%) !important;
+  color: var(--sewrica-white) !important;
+  transform: translateY(-2px);
+}
+
+.menu-page .modal-add-to-cart-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.menu-page .modal-add-to-cart-btn .btn-icon {
+  font-size: 1rem !important;
+}
+
+.menu-page .modal-add-to-cart-btn .btn-text {
+  text-align: center !important;
+}
+
+@media (max-width: 767px) {
+  .menu-page .modal-overlay {
+    padding: 12px !important;
+  }
+
+  .menu-page .modal-content {
+    max-height: 94vh !important;
+  }
+
+  .menu-page .modal-grid {
+    display: flex !important;
+    flex-direction: column !important;
+    max-height: 94vh !important;
+    min-height: 0 !important;
+  }
+
+  .menu-page .modal-image-section {
+    flex: 0 0 270px;
+    height: 270px !important;
+    min-height: 270px !important;
+    padding: 24px 18px 48px;
+  }
+
+  .menu-page .modal-image-section img,
+  .menu-page .modal-image-fallback {
+    width: 210px !important;
+    height: 210px !important;
+    flex-basis: 210px;
+  }
+
+  .menu-page .modal-details-section {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: calc(94vh - 234px) !important;
+    margin-top: -36px;
+    padding: 28px 20px 20px !important;
+    border-top-left-radius: 50px;
+  }
+
+  .menu-page .modal-cart-section {
+    flex-direction: row !important;
+    gap: 8px !important;
+    margin-top: auto !important;
+    padding-top: 12px !important;
+  }
+}
+
+@media (max-width: 420px) {
+  .menu-page .modal-info-cards {
+    gap: 6px !important;
+  }
+
+  .menu-page .info-card {
+    min-height: 88px;
+    padding: 10px 4px !important;
+  }
+
+  .menu-page .info-card-label {
+    font-size: 0.58rem !important;
+  }
+
+  .menu-page .info-card-value,
+  .menu-page .info-card-value.price {
+    font-size: 0.82rem !important;
+  }
+
+  .menu-page .modal-cart-section {
+    gap: 6px !important;
+  }
+
+  .menu-page .quantity-control-btn {
+    width: 34px !important;
+    height: 34px !important;
+  }
+
+  .menu-page .modal-add-to-cart-btn {
+    padding: 10px 11px !important;
+    font-size: 0.78rem !important;
+  }
+}
+
+@media (max-height: 700px) and (min-width: 768px) {
+  .menu-page .modal-grid {
+    min-height: 0;
+  }
+
+  .menu-page .modal-image-section {
+    min-height: 0 !important;
+  }
+}
