@@ -15,8 +15,6 @@ import { LuClock as Clock, LuFlame as Flame } from 'react-icons/lu';
 import { toast } from 'react-toastify';
 import { menuService, resolveMediaUrl } from '../services/api';
 import LoadingSpinner from '../components/LoadingSpinner';
-import Pagination from '../components/Pagination';
-import usePagination from '../hooks/usePagination';
 import { useLanguage } from '../context/useLanguage';
 import './Menu.css';
 
@@ -51,11 +49,6 @@ const Menu = () => {
   const [categories, setCategories] = useState([]);
   const [imageErrors, setImageErrors] = useState({});
   const [apiError, setApiError] = useState(false);
-  const menuPagination = usePagination(
-    filteredItems,
-    10,
-    `${activeCategory}|${searchTerm}`
-  );
   const displayedCategories = [...new Set([...categories, 'soft-drinks', 'hot-drinks'])];
   const getLocalizedItemName = (item) => (
     language === 'am' ? item.nameAm || item.name : item.name
@@ -509,7 +502,7 @@ const Menu = () => {
             </div>
           ) : (
             <div className="menu-grid">
-              {menuPagination.pageItems.map(item => (
+              {filteredItems.map(item => (
                 <div
                   key={item._id}
                   className={`menu-card ${cartQuantities[item._id] ? 'menu-card--active' : ''}`}
@@ -623,12 +616,6 @@ const Menu = () => {
               ))}
             </div>
           )}
-          <Pagination
-            currentPage={menuPagination.currentPage}
-            pageSize={menuPagination.pageSize}
-            totalItems={menuPagination.totalItems}
-            onPageChange={menuPagination.setPage}
-          />
         </div>
       </section>
 
