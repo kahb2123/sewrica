@@ -542,9 +542,12 @@ const Menu = () => {
                       <h3 className="menu-card-title" title={getLocalizedItemName(item)}>
                         {getLocalizedItemName(item)}
                       </h3>
-                      {language !== 'am' && item.nameAm && (
-                        <span className="menu-card-title-am" title={item.nameAm}>
-                          {item.nameAm}
+                      {item.nameAm && (
+                        <span
+                          className="menu-card-subtitle"
+                          title={language === 'am' ? item.name : item.nameAm}
+                        >
+                          {language === 'am' ? item.name : item.nameAm}
                         </span>
                       )}
                       <div className="menu-card-rating">
@@ -576,7 +579,10 @@ const Menu = () => {
                     </div>
                     
                     <div className="menu-card-footer">
-                      <span className="menu-card-price">ETB {item.price}</span>
+                      <span className="menu-card-price">
+                        <span className="menu-card-currency">ETB</span>
+                        <span className="menu-card-amount">{item.price}</span>
+                      </span>
                       {cartQuantities[item._id] ? (
                         <div
                           className="card-quantity-stepper"

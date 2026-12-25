@@ -32,6 +32,12 @@
 }
 
 .menu-page {
+  --sewrica-teal: #066664;
+  --sewrica-teal-light: #0b8a87;
+  --sewrica-dark: #042c2a;
+  --sewrica-gold: #f5a618;
+  --sewrica-gold-soft: #fff6e5;
+  --sewrica-white: #ffffff;
   font-family: 'Poppins', sans-serif;
   background: var(--color-bg);
   min-height: 100vh;
@@ -3647,20 +3653,99 @@
 
 /* ========== Customer menu polish (added last so it wins over earlier refinements) ========== */
 
-/* Off-white menu cards with warm border and soft hover elevation */
-.menu-page .menu-card {
-  background: #FAF8F5;
-  border: 1px solid #EAE5DC;
-  box-shadow: 0 8px 24px rgba(97, 82, 62, 0.08);
+/* Sewrica Restaurant curved menu cards */
+.menu-page .menu-card,
+.menu-page .menu-card.menu-card--active {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  position: relative;
+  border: 0;
+  border-radius: 22px;
+  background: linear-gradient(135deg, var(--sewrica-dark) 0%, var(--sewrica-teal) 60%, var(--sewrica-teal-light) 100%);
+  box-shadow: 0 8px 24px rgba(4, 44, 42, 0.16);
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
 }
 
-.menu-page .menu-card:hover {
-  border-color: #E3DCCB;
-  box-shadow: 0 18px 34px rgba(97, 82, 62, 0.16);
+.menu-page .menu-card:hover,
+.menu-page .menu-card.menu-card--active:hover {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--sewrica-dark) 0%, var(--sewrica-teal) 60%, var(--sewrica-teal-light) 100%);
+  box-shadow: 0 16px 30px rgba(4, 44, 42, 0.24);
+  transform: translateY(-5px);
 }
 
-/* Dish titles wrap to at most 2 lines */
+.menu-page .menu-card::after {
+  content: none;
+}
+
+.menu-page .menu-card-image {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  height: 195px;
+  min-height: 195px;
+  overflow: hidden;
+  background: transparent;
+}
+
+.menu-page .menu-card-image::after {
+  content: none;
+}
+
+.menu-page .menu-card-image img,
+.menu-page .image-fallback {
+  width: 148px;
+  height: 148px;
+  flex: 0 0 148px;
+  border: 3px solid var(--sewrica-gold);
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.menu-page .menu-card-image img,
+.menu-page .menu-card:hover .menu-card-image img {
+  transform: none;
+  filter: none;
+}
+
+.menu-page .image-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--sewrica-dark);
+  background: var(--sewrica-gold-soft);
+  font-size: 3rem;
+}
+
+.menu-page .signature-badge {
+  top: 14px;
+  left: 14px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--sewrica-gold);
+  color: var(--sewrica-dark);
+  box-shadow: 0 4px 12px rgba(4, 44, 42, 0.2);
+}
+
+.menu-page .menu-card-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  overflow: hidden;
+  padding: 20px;
+  border-top-left-radius: 60px;
+  background-color: var(--sewrica-white);
+}
+
 .menu-page .menu-card-title {
+  color: var(--sewrica-teal);
+  font-weight: 700;
   white-space: normal;
   overflow: hidden;
   display: -webkit-box;
@@ -3668,42 +3753,174 @@
   -webkit-line-clamp: 2;
 }
 
+.menu-page .menu-card-subtitle {
+  display: block;
+  margin-top: 3px;
+  color: var(--sewrica-gold);
+  font-size: 0.86rem;
+  font-style: italic;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.menu-page .menu-card-rating {
+  gap: 4px;
+  margin: 12px 0 16px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--sewrica-gold-soft);
+}
+
+.menu-page .star-filled,
+.menu-page .star-half {
+  color: var(--sewrica-gold);
+}
+
+.menu-page .rating-value {
+  color: var(--sewrica-dark);
+}
+
+.menu-page .menu-card-description {
+  display: -webkit-box;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--text-light);
+  font-size: 0.9rem;
+  line-height: 1.55;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.menu-page .menu-card-meta {
+  gap: 8px;
+  margin-bottom: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px dashed rgba(6, 102, 100, 0.2);
+}
+
+.menu-page .prep-time {
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: #eaf4f4;
+  color: var(--sewrica-teal);
+  font-size: 0.8rem;
+}
+
+.menu-page .prep-time svg {
+  color: var(--sewrica-teal);
+}
+
+.menu-page .menu-card-footer {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 10px;
+  margin-top: auto;
+}
+
+.menu-page .menu-card-price {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--sewrica-dark);
+  line-height: 1.1;
+}
+
+.menu-page .menu-card-price::before {
+  content: none;
+}
+
+.menu-page .menu-card-currency {
+  color: var(--sewrica-gold);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.menu-page .menu-card-amount {
+  color: var(--sewrica-dark);
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.menu-page .quick-add-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 9px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--sewrica-teal) 0%, var(--sewrica-dark) 100%);
+  color: var(--sewrica-white);
+  box-shadow: 0 5px 14px rgba(4, 44, 42, 0.2);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.menu-page .quick-add-btn:hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--sewrica-teal-light) 0%, var(--sewrica-teal) 100%);
+  color: var(--sewrica-white);
+  transform: translateY(-2px);
+}
+
+.menu-page .quick-add-btn:focus-visible {
+  outline: 3px solid var(--sewrica-gold);
+  outline-offset: 3px;
+}
+
+@media (max-width: 360px) {
+  .menu-page .menu-card-footer {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .menu-page .quick-add-btn {
+    width: auto;
+  }
+}
+
 /* Inline quantity stepper that replaces "+ Add" once an item is in the cart */
 .card-quantity-stepper {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   padding: 4px;
-  border: 1px solid #EAE5DC;
+  border: 1px solid var(--sewrica-dark);
   border-radius: 999px;
-  background: white;
+  background: var(--sewrica-dark);
   flex-shrink: 0;
 }
 
 .card-qty-btn {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 34px;
   height: 34px;
   padding: 0;
-  border: 1px solid #EAE5DC;
+  border: 1px solid var(--sewrica-gold);
   border-radius: 50%;
-  background: #FAF8F5;
-  color: var(--primary-dark);
+  background: var(--sewrica-gold);
+  color: var(--sewrica-dark);
   cursor: pointer;
   transition: var(--transition);
   flex-shrink: 0;
 }
 
 .card-qty-btn:hover:not(:disabled) {
-  background: var(--primary-gold);
-  border-color: var(--primary-gold);
-  color: white;
+  background: var(--sewrica-white);
+  border-color: var(--sewrica-white);
+  color: var(--sewrica-dark);
 }
 
 .card-qty-btn:focus-visible {
-  outline: 3px solid rgba(212, 175, 55, 0.35);
+  outline: 3px solid var(--sewrica-gold);
   outline-offset: 2px;
 }
 
@@ -3715,34 +3932,7 @@
 .card-qty-value {
   min-width: 24px;
   text-align: center;
-  color: var(--primary-dark);
-}
-
-.menu-card.menu-card--active,
-.menu-card.menu-card--active:hover {
-  border-color: rgba(20, 77, 70, 0.48);
-  box-shadow: 0 8px 24px rgba(20, 77, 70, 0.12);
-}
-
-.menu-card--active .card-quantity-stepper {
-  border-color: #144D46;
-  background: #144D46;
-}
-
-.menu-card--active .card-qty-btn {
-  border-color: rgba(250, 246, 235, 0.45);
-  background: #144D46;
-  color: #FAF6EB;
-}
-
-.menu-card--active .card-qty-btn:hover:not(:disabled) {
-  border-color: #EAB308;
-  background: #EAB308;
-  color: #144D46;
-}
-
-.menu-card--active .card-qty-value {
-  color: #FAF6EB;
+  color: var(--sewrica-white);
 }
 
 /* Uniform, centered modal stat boxes (PRICE / PREP TIME / SPICE LEVEL) */
