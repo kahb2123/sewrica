@@ -20,6 +20,8 @@ const REPORT_TIMEZONE = process.env.REPORT_TIMEZONE || '+03:00';
 const TZ_OFFSET_HOURS = Number(process.env.BUSINESS_TZ_OFFSET_HOURS ?? 3);
 
 const PAID = 'completed';
+const ITEM_REPORT_PAYMENT_STATUSES = [PAID, 'pending', 'processing'];
+const KITCHEN_COMPLETED_STATUSES = ['ready', 'out-for-delivery', 'delivered'];
 const STAFF_ROLES = ['cook', 'delivery', 'cashier', 'waiter'];
 const REVENUE_ROLES = ['delivery', 'waiter'];
 const hasRevenueAttribution = (role) => REVENUE_ROLES.includes(role);
@@ -106,6 +108,15 @@ const orderTotalsGroup = () => ({
   paidRevenue: {
     $sum: { $cond: [{ $eq: ['$paymentStatus', PAID] }, { $ifNull: ['$totalAmount', 0] }, 0] }
   },
+  kitchenCompletedOrderValue: {
+    $sum: {
+      $cond: [
+        { $in: ['$status', KITCHEN_COMPLETED_STATUSES] },
+        { $ifNull: ['$totalAmount', 0] },
+        0
+      ]
+    }
+  },
   unitsSold: paidUnitsSum(),
   outstandingRevenue: {
     $sum: {
@@ -186,37 +197,86 @@ const getOrderFacets = async (start, end) => {
         ],
 
         categories: [
-          { $match: { paymentStatus: PAID } },
+          {
+            $match: {
+              status: { $ne: 'cancelled' },
+              paymentStatus: { $in: ITEM_REPORT_PAYMENT_STATUSES }
+            }
+          },
           { $unwind: '$items' },
           {
             $group: {
               _id: '$items.category',
-              itemsSold: { $sum: '$items.quantity' },
-              revenue: { $sum: { $multiply: [{ $ifNull: ['$items.price', 0] }, '$items.quantity'] } }
+              itemsOrdered: { $sum: '$items.quantity' },
+              revenue: {
+                $sum: {
+                  $cond: [
+                    { $eq: ['$paymentStatus', PAID] },
+                    { $multiply: [{ $ifNull: ['$items.price', 0] }, '$items.quantity'] },
+                    0
+                  ]
+                }
+              },
+              kitchenCompletedValue: {
+                $sum: {
+                  $cond: [
+                    { $in: ['$status', KITCHEN_COMPLETED_STATUSES] },
+                    { $multiply: [{ $ifNull: ['$items.price', 0] }, '$items.quantity'] },
+                    0
+                  ]
+                }
+              }
             }
           },
           { $sort: { revenue: -1 } }
         ],
 
         itemTotals: [
-          { $match: { paymentStatus: PAID } },
+          {
+            $match: {
+              status: { $ne: 'cancelled' },
+              paymentStatus: { $in: ITEM_REPORT_PAYMENT_STATUSES }
+            }
+          },
           { $unwind: '$items' },
           {
             $group: {
               _id: null,
-              unitsSold: { $sum: { $ifNull: ['$items.quantity', 0] } }
+              unitsOrdered: { $sum: { $ifNull: ['$items.quantity', 0] } }
             }
           }
         ],
 
         topItems: [
-          { $match: { paymentStatus: PAID } },
+          {
+            $match: {
+              status: { $ne: 'cancelled' },
+              paymentStatus: { $in: ITEM_REPORT_PAYMENT_STATUSES }
+            }
+          },
           { $unwind: '$items' },
           {
             $group: {
               _id: { $ifNull: ['$items.name', 'Unknown item'] },
               quantity: { $sum: '$items.quantity' },
-              revenue: { $sum: { $multiply: [{ $ifNull: ['$items.price', 0] }, '$items.quantity'] } }
+              revenue: {
+                $sum: {
+                  $cond: [
+                    { $eq: ['$paymentStatus', PAID] },
+                    { $multiply: [{ $ifNull: ['$items.price', 0] }, '$items.quantity'] },
+                    0
+                  ]
+                }
+              },
+              kitchenCompletedValue: {
+                $sum: {
+                  $cond: [
+                    { $in: ['$status', KITCHEN_COMPLETED_STATUSES] },
+                    { $multiply: [{ $ifNull: ['$items.price', 0] }, '$items.quantity'] },
+                    0
+                  ]
+                }
+              }
             }
           },
           { $sort: { quantity: -1 } },
@@ -586,25 +646,32 @@ const getUnifiedReport = async ({ start, end, role, staffId, section } = {}) => 
     .filter((row) => row._id)
     .map((row) => ({
       category: row._id,
-      itemsSold: row.itemsSold,
-      revenue: round2(row.revenue)
+      itemsOrdered: row.itemsOrdered,
+      revenue: round2(row.revenue),
+      kitchenCompletedValue: round2(row.kitchenCompletedValue)
     }));
 
   const grossSales = paidRevenue;
   const netTaxableProfit = round2(Math.max(0, grossSales - totalOperatingExpenses));
   const estimatedTax = round2(netTaxableProfit * 0.30);
   const takeHomeProfit = round2(netTaxableProfit - estimatedTax);
-  const totalItemRevenue = categoryRows.reduce((total, row) => total + row.revenue, 0);
+  const totalKitchenCompletedValue = categoryRows.reduce(
+    (total, row) => total + row.kitchenCompletedValue,
+    0
+  );
   const categories = categoryRows.map((row) => ({
     ...row,
-    share: totalItemRevenue ? Math.round((row.revenue / totalItemRevenue) * 100) : 0
+    share: totalKitchenCompletedValue
+      ? Math.round((row.kitchenCompletedValue / totalKitchenCompletedValue) * 100)
+      : 0
   }));
 
   const topItems = ((wantItems ? facets.topItems : []) || [])
     .map((row) => ({
       name: row.name || row._id || 'Unknown item',
       quantity: Number(row.quantity) || 0,
-      revenue: round2(row.revenue)
+      revenue: round2(row.revenue),
+      kitchenCompletedValue: round2(row.kitchenCompletedValue)
     }));
   const itemTotals = (wantItems ? facets.itemTotals : [])?.[0] || {};
 
@@ -631,6 +698,7 @@ const getUnifiedReport = async ({ start, end, role, staffId, section } = {}) => 
       cancelledOrders: totals.cancelledOrders || 0,
       unpaidOrders: Math.max(0, totalOrders - paidOrders - (totals.cancelledOrders || 0)),
       paidRevenue,
+      kitchenCompletedOrderValue: round2(totals.kitchenCompletedOrderValue),
       outstandingRevenue,
       refundedValue: round2(totals.refundedValue),
       averageOrderValue: paidOrders ? round2(paidRevenue / paidOrders) : 0,
@@ -659,7 +727,7 @@ const getUnifiedReport = async ({ start, end, role, staffId, section } = {}) => 
       .map((row) => ({ channel: row._id, count: row.count })),
     categories,
     topItems,
-    itemSummary: wantItems ? { unitsSold: Number(itemTotals.unitsSold) || 0 } : undefined,
+    itemSummary: wantItems ? { unitsOrdered: Number(itemTotals.unitsOrdered) || 0 } : undefined,
     staff,
     staffDetail,
     taxSummary: {
@@ -699,6 +767,8 @@ const buildCsv = (report) => {
       ['Unpaid orders', t.unpaidOrders],
       ['Paid revenue (ETB)', t.paidRevenue],
       ['Units sold', t.unitsSold],
+      ...(wantItems ? [['Units ordered', report.itemSummary?.unitsOrdered || 0]] : []),
+      ...(wantItems ? [['Kitchen completed order value (ETB)', t.kitchenCompletedOrderValue]] : []),
       ['Outstanding revenue (ETB)', t.outstandingRevenue],
       ['Refunded value (ETB)', t.refundedValue],
       ['Average order value (ETB)', t.averageOrderValue],
@@ -735,12 +805,14 @@ const buildCsv = (report) => {
   if (wantItems) {
     rows.push(
       ['TOP ITEMS'],
-      ['Item', 'Units sold', 'Revenue (ETB)'],
-      ...report.topItems.map((row) => [row.name, row.quantity, row.revenue]),
+      ['Item', 'Units ordered', 'Paid revenue (ETB)', 'Kitchen completed value (ETB)'],
+      ...report.topItems.map((row) => [row.name, row.quantity, row.revenue, row.kitchenCompletedValue]),
       [],
-      ['SALES BY CATEGORY'],
-      ['Category', 'Items sold', 'Revenue (ETB)', 'Share %'],
-      ...report.categories.map((row) => [row.category, row.itemsSold, row.revenue, row.share]),
+      ['ITEMS BY CATEGORY'],
+      ['Category', 'Items ordered', 'Paid revenue (ETB)', 'Kitchen completed value (ETB)', 'Kitchen completed share %'],
+      ...report.categories.map((row) => [
+        row.category, row.itemsOrdered, row.revenue, row.kitchenCompletedValue, row.share
+      ]),
       []
     );
   }
@@ -1085,27 +1157,39 @@ const buildPdf = (report, PDFDocument) => {
   }
 
   if (wantItems) {
-    drawSectionTitle('Top selling items', 'Ranked by quantity sold');
+    drawSectionTitle('Top ordered items', 'Ranked by quantity ordered');
     drawTable(
       [
         { key: 'rank', label: '#', width: 0.08, align: 'center' },
-        { key: 'name', label: 'Item', width: 0.46 },
-        { key: 'quantity', label: 'Qty', width: 0.2, align: 'right' },
-        { key: 'revenue', label: 'Revenue', width: 0.26, align: 'right' }
+        { key: 'name', label: 'Item', width: 0.3 },
+        { key: 'quantity', label: 'Qty', width: 0.12, align: 'right' },
+        { key: 'revenue', label: 'Paid revenue', width: 0.23, align: 'right' },
+        { key: 'kitchenCompletedValue', label: 'Kitchen completed', width: 0.27, align: 'right' }
       ],
-      report.topItems.map((row, index) => ({ ...row, rank: index + 1, revenue: money(row.revenue) }))
+      report.topItems.map((row, index) => ({
+        ...row,
+        rank: index + 1,
+        revenue: money(row.revenue),
+        kitchenCompletedValue: money(row.kitchenCompletedValue)
+      }))
     );
 
     if (report.categories.length) {
-      drawSectionTitle('Sales by category');
+      drawSectionTitle('Items by category');
       drawTable(
         [
-          { key: 'category', label: 'Category', width: 0.4 },
-          { key: 'itemsSold', label: 'Items', width: 0.2, align: 'right' },
-          { key: 'revenue', label: 'Revenue', width: 0.22, align: 'right' },
-          { key: 'share', label: 'Share', width: 0.18, align: 'right' }
+          { key: 'category', label: 'Category', width: 0.27 },
+          { key: 'itemsOrdered', label: 'Items ordered', width: 0.17, align: 'right' },
+          { key: 'revenue', label: 'Paid revenue', width: 0.2, align: 'right' },
+          { key: 'kitchenCompletedValue', label: 'Kitchen completed', width: 0.24, align: 'right' },
+          { key: 'share', label: 'Kitchen share', width: 0.12, align: 'right' }
         ],
-        report.categories.map((row) => ({ ...row, revenue: money(row.revenue), share: `${row.share}%` }))
+        report.categories.map((row) => ({
+          ...row,
+          revenue: money(row.revenue),
+          kitchenCompletedValue: money(row.kitchenCompletedValue),
+          share: `${row.share}%`
+        }))
       );
     }
   }
