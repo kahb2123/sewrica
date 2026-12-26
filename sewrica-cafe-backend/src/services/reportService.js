@@ -20,7 +20,6 @@ const REPORT_TIMEZONE = process.env.REPORT_TIMEZONE || '+03:00';
 const TZ_OFFSET_HOURS = Number(process.env.BUSINESS_TZ_OFFSET_HOURS ?? 3);
 
 const PAID = 'completed';
-const ITEM_REPORT_PAYMENT_STATUSES = [PAID, 'pending', 'processing'];
 const KITCHEN_COMPLETED_STATUSES = ['ready', 'out-for-delivery', 'delivered'];
 const STAFF_ROLES = ['cook', 'delivery', 'cashier', 'waiter'];
 const REVENUE_ROLES = ['delivery', 'waiter'];
@@ -83,10 +82,10 @@ const hourString = (field) => ({
 
 const round2 = (value) => Math.round((Number(value) || 0) * 100) / 100;
 
-const paidUnitsSum = () => ({
+const kitchenCompletedUnitsSum = () => ({
   $sum: {
     $cond: [
-      { $eq: ['$paymentStatus', PAID] },
+      { $in: ['$status', KITCHEN_COMPLETED_STATUSES] },
       {
         $reduce: {
           input: { $ifNull: ['$items', []] },
@@ -103,12 +102,8 @@ const orderTotalsGroup = () => ({
   _id: null,
   totalOrders: { $sum: 1 },
   cancelledOrders: { $sum: { $cond: [{ $eq: ['$status', 'cancelled'] }, 1, 0] } },
-  paidOrders: { $sum: { $cond: [{ $eq: ['$paymentStatus', PAID] }, 1, 0] } },
-  grossValue: { $sum: '$totalAmount' },
+  paidOrders: { $sum: { $cond: [{ $in: ['$status', KITCHEN_COMPLETED_STATUSES] }, 1, 0] } },
   paidRevenue: {
-    $sum: { $cond: [{ $eq: ['$paymentStatus', PAID] }, { $ifNull: ['$totalAmount', 0] }, 0] }
-  },
-  kitchenCompletedOrderValue: {
     $sum: {
       $cond: [
         { $in: ['$status', KITCHEN_COMPLETED_STATUSES] },
@@ -117,19 +112,7 @@ const orderTotalsGroup = () => ({
       ]
     }
   },
-  unitsSold: paidUnitsSum(),
-  outstandingRevenue: {
-    $sum: {
-      $cond: [
-        { $in: ['$paymentStatus', ['pending', 'processing']] },
-        { $ifNull: ['$totalAmount', 0] },
-        0
-      ]
-    }
-  },
-  refundedValue: {
-    $sum: { $cond: [{ $eq: ['$paymentStatus', 'refunded'] }, { $ifNull: ['$totalAmount', 0] }, 0] }
-  },
+  unitsSold: kitchenCompletedUnitsSum(),
   avgCookingMinutes: { $avg: { $cond: [{ $gt: ['$cookingTime', 0] }, '$cookingTime', null] } }
 });
 
@@ -160,7 +143,13 @@ const getOrderFacets = async (start, end) => {
               _id: dayString('createdAt'),
               orders: { $sum: 1 },
               paidRevenue: {
-                $sum: { $cond: [{ $eq: ['$paymentStatus', PAID] }, { $ifNull: ['$totalAmount', 0] }, 0] }
+                $sum: {
+                  $cond: [
+                    { $in: ['$status', KITCHEN_COMPLETED_STATUSES] },
+                    { $ifNull: ['$totalAmount', 0] },
+                    0
+                  ]
+                }
               }
             }
           },
@@ -173,7 +162,13 @@ const getOrderFacets = async (start, end) => {
               _id: hourString('createdAt'),
               orders: { $sum: 1 },
               paidRevenue: {
-                $sum: { $cond: [{ $eq: ['$paymentStatus', PAID] }, { $ifNull: ['$totalAmount', 0] }, 0] }
+                $sum: {
+                  $cond: [
+                    { $in: ['$status', KITCHEN_COMPLETED_STATUSES] },
+                    { $ifNull: ['$totalAmount', 0] },
+                    0
+                  ]
+                }
               }
             }
           },
@@ -186,7 +181,7 @@ const getOrderFacets = async (start, end) => {
         ],
 
         paymentMethods: [
-          { $match: { paymentStatus: PAID } },
+          { $match: { status: { $in: KITCHEN_COMPLETED_STATUSES } } },
           { $group: { _id: '$paymentMethod', count: { $sum: 1 }, amount: { $sum: '$totalAmount' } } },
           { $sort: { amount: -1 } }
         ],
@@ -197,27 +192,13 @@ const getOrderFacets = async (start, end) => {
         ],
 
         categories: [
-          {
-            $match: {
-              status: { $ne: 'cancelled' },
-              paymentStatus: { $in: ITEM_REPORT_PAYMENT_STATUSES }
-            }
-          },
+          { $match: { status: { $in: KITCHEN_COMPLETED_STATUSES } } },
           { $unwind: '$items' },
           {
             $group: {
               _id: '$items.category',
-              itemsOrdered: { $sum: '$items.quantity' },
+              itemsSold: { $sum: '$items.quantity' },
               revenue: {
-                $sum: {
-                  $cond: [
-                    { $eq: ['$paymentStatus', PAID] },
-                    { $multiply: [{ $ifNull: ['$items.price', 0] }, '$items.quantity'] },
-                    0
-                  ]
-                }
-              },
-              kitchenCompletedValue: {
                 $sum: {
                   $cond: [
                     { $in: ['$status', KITCHEN_COMPLETED_STATUSES] },
@@ -232,43 +213,24 @@ const getOrderFacets = async (start, end) => {
         ],
 
         itemTotals: [
-          {
-            $match: {
-              status: { $ne: 'cancelled' },
-              paymentStatus: { $in: ITEM_REPORT_PAYMENT_STATUSES }
-            }
-          },
+          { $match: { status: { $in: KITCHEN_COMPLETED_STATUSES } } },
           { $unwind: '$items' },
           {
             $group: {
               _id: null,
-              unitsOrdered: { $sum: { $ifNull: ['$items.quantity', 0] } }
+              unitsSold: { $sum: { $ifNull: ['$items.quantity', 0] } }
             }
           }
         ],
 
         topItems: [
-          {
-            $match: {
-              status: { $ne: 'cancelled' },
-              paymentStatus: { $in: ITEM_REPORT_PAYMENT_STATUSES }
-            }
-          },
+          { $match: { status: { $in: KITCHEN_COMPLETED_STATUSES } } },
           { $unwind: '$items' },
           {
             $group: {
               _id: { $ifNull: ['$items.name', 'Unknown item'] },
               quantity: { $sum: '$items.quantity' },
               revenue: {
-                $sum: {
-                  $cond: [
-                    { $eq: ['$paymentStatus', PAID] },
-                    { $multiply: [{ $ifNull: ['$items.price', 0] }, '$items.quantity'] },
-                    0
-                  ]
-                }
-              },
-              kitchenCompletedValue: {
                 $sum: {
                   $cond: [
                     { $in: ['$status', KITCHEN_COMPLETED_STATUSES] },
@@ -316,9 +278,15 @@ const getStaffPerformance = async (start, end, roleFilter) => {
           completed: { $sum: { $cond: [{ $in: ['$status', ['ready', 'delivered']] }, 1, 0] } },
           cancelled: { $sum: { $cond: [{ $eq: ['$status', 'cancelled'] }, 1, 0] } },
           revenue: {
-            $sum: { $cond: [{ $eq: ['$paymentStatus', PAID] }, { $ifNull: ['$totalAmount', 0] }, 0] }
+            $sum: {
+              $cond: [
+                { $in: ['$status', KITCHEN_COMPLETED_STATUSES] },
+                { $ifNull: ['$totalAmount', 0] },
+                0
+              ]
+            }
           },
-          unitsSold: paidUnitsSum(),
+          unitsSold: kitchenCompletedUnitsSum(),
           avgCookingMinutes: { $avg: { $cond: [{ $gt: ['$cookingTime', 0] }, '$cookingTime', null] } }
         }
       }
@@ -332,9 +300,15 @@ const getStaffPerformance = async (start, end, roleFilter) => {
           completed: { $sum: { $cond: [{ $eq: ['$status', 'delivered'] }, 1, 0] } },
           cancelled: { $sum: { $cond: [{ $eq: ['$status', 'cancelled'] }, 1, 0] } },
           revenue: {
-            $sum: { $cond: [{ $eq: ['$paymentStatus', PAID] }, { $ifNull: ['$totalAmount', 0] }, 0] }
+            $sum: {
+              $cond: [
+                { $in: ['$status', KITCHEN_COMPLETED_STATUSES] },
+                { $ifNull: ['$totalAmount', 0] },
+                0
+              ]
+            }
           },
-          unitsSold: paidUnitsSum()
+          unitsSold: kitchenCompletedUnitsSum()
         }
       }
     ]),
@@ -356,13 +330,19 @@ const getStaffPerformance = async (start, end, roleFilter) => {
         $group: {
           _id: '$processorId',
           totalOrders: { $sum: 1 },
-          completed: { $sum: { $cond: [{ $eq: ['$paymentStatus', PAID] }, 1, 0] } },
+          completed: { $sum: { $cond: [{ $in: ['$status', KITCHEN_COMPLETED_STATUSES] }, 1, 0] } },
           cancelled: { $sum: { $cond: [{ $eq: ['$status', 'cancelled'] }, 1, 0] } },
           revenue: {
-            $sum: { $cond: [{ $eq: ['$paymentStatus', PAID] }, { $ifNull: ['$totalAmount', 0] }, 0] }
+            $sum: {
+              $cond: [
+                { $in: ['$status', KITCHEN_COMPLETED_STATUSES] },
+                { $ifNull: ['$totalAmount', 0] },
+                0
+              ]
+            }
           },
           cashCollected: { $sum: { $ifNull: ['$amountReceived', 0] } },
-          unitsSold: paidUnitsSum()
+          unitsSold: kitchenCompletedUnitsSum()
         }
       }
     ]),
@@ -372,12 +352,18 @@ const getStaffPerformance = async (start, end, roleFilter) => {
         $group: {
           _id: referenceIdExpression('assignedWaiter'),
           totalOrders: { $sum: 1 },
-          completed: { $sum: { $cond: [{ $eq: ['$paymentStatus', PAID] }, 1, 0] } },
+          completed: { $sum: { $cond: [{ $in: ['$status', KITCHEN_COMPLETED_STATUSES] }, 1, 0] } },
           cancelled: { $sum: { $cond: [{ $eq: ['$status', 'cancelled'] }, 1, 0] } },
           revenue: {
-            $sum: { $cond: [{ $eq: ['$paymentStatus', PAID] }, { $ifNull: ['$totalAmount', 0] }, 0] }
+            $sum: {
+              $cond: [
+                { $in: ['$status', KITCHEN_COMPLETED_STATUSES] },
+                { $ifNull: ['$totalAmount', 0] },
+                0
+              ]
+            }
           },
-          unitsSold: paidUnitsSum()
+          unitsSold: kitchenCompletedUnitsSum()
         }
       }
     ])
@@ -465,7 +451,7 @@ const getStaffDetail = async (staffId, start, end) => {
 
   const [items, daily, orders, assignedAt] = await Promise.all([
     Order.aggregate([
-      { $match: { ...match, paymentStatus: PAID } },
+      { $match: { ...match, status: { $in: KITCHEN_COMPLETED_STATUSES } } },
       { $unwind: '$items' },
       { $group: { _id: { $ifNull: ['$items.name', 'Unknown item'] }, count: { $sum: '$items.quantity' } } },
       { $sort: { count: -1 } }
@@ -476,17 +462,22 @@ const getStaffDetail = async (staffId, start, end) => {
         $group: {
           _id: dayString('createdAt'),
           count: { $sum: 1 },
-          totalAmount: { $sum: { $ifNull: ['$totalAmount', 0] } },
-          completed: { $sum: { $cond: [{ $in: ['$status', completedStatuses] }, 1, 0] } },
-          cancelled: { $sum: { $cond: [{ $eq: ['$status', 'cancelled'] }, 1, 0] } },
-          paid: { $sum: { $cond: [{ $eq: ['$paymentStatus', PAID] }, 1, 0] } },
-          paidAmount: {
-            $sum: { $cond: [{ $eq: ['$paymentStatus', PAID] }, { $ifNull: ['$totalAmount', 0] }, 0] }
-          },
-          outstanding: {
+          totalAmount: {
             $sum: {
               $cond: [
-                { $in: ['$paymentStatus', ['pending', 'processing']] },
+                { $in: ['$status', KITCHEN_COMPLETED_STATUSES] },
+                { $ifNull: ['$totalAmount', 0] },
+                0
+              ]
+            }
+          },
+          completed: { $sum: { $cond: [{ $in: ['$status', completedStatuses] }, 1, 0] } },
+          cancelled: { $sum: { $cond: [{ $eq: ['$status', 'cancelled'] }, 1, 0] } },
+          paid: { $sum: { $cond: [{ $in: ['$status', KITCHEN_COMPLETED_STATUSES] }, 1, 0] } },
+          paidAmount: {
+            $sum: {
+              $cond: [
+                { $in: ['$status', KITCHEN_COMPLETED_STATUSES] },
                 { $ifNull: ['$totalAmount', 0] },
                 0
               ]
@@ -540,7 +531,6 @@ const getStaffDetail = async (staffId, start, end) => {
   const cancelledOrders = daily.reduce((sum, row) => sum + row.cancelled, 0);
   const paidOrders = daily.reduce((sum, row) => sum + row.paid, 0);
   const totalAmount = daily.reduce((sum, row) => sum + row.totalAmount, 0);
-  const outstandingRevenue = daily.reduce((sum, row) => sum + row.outstanding, 0);
   const unitsSold = items.reduce((sum, row) => sum + row.count, 0);
 
   const cookingTimeSum = daily.reduce((sum, row) => sum + (row.cookingTimeSum || 0), 0);
@@ -562,7 +552,6 @@ const getStaffDetail = async (staffId, start, end) => {
       unpaidOrders: Math.max(0, totalOrders - paidOrders - cancelledOrders),
       paidOrders,
       paidRevenue: includeRevenue ? round2(daily.reduce((sum, row) => sum + (row.paidAmount || 0), 0)) : undefined,
-      outstandingRevenue: includeRevenue ? round2(outstandingRevenue) : undefined,
       unitsSold,
       completionRate: totalOrders ? Math.round((completedOrders / totalOrders) * 100) : 0,
       cancellationRate: totalOrders ? Math.round((cancelledOrders / totalOrders) * 100) : 0,
@@ -640,38 +629,30 @@ const getUnifiedReport = async ({ start, end, role, staffId, section } = {}) => 
   const totalOrders = totals.totalOrders || 0;
   const paidOrders = totals.paidOrders || 0;
   const paidRevenue = round2(totals.paidRevenue);
-  const outstandingRevenue = round2(totals.outstandingRevenue);
 
   const categoryRows = ((wantItems ? facets.categories : []) || [])
     .filter((row) => row._id)
     .map((row) => ({
       category: row._id,
-      itemsOrdered: row.itemsOrdered,
-      revenue: round2(row.revenue),
-      kitchenCompletedValue: round2(row.kitchenCompletedValue)
+      itemsSold: row.itemsSold,
+      revenue: round2(row.revenue)
     }));
 
   const grossSales = paidRevenue;
   const netTaxableProfit = round2(Math.max(0, grossSales - totalOperatingExpenses));
   const estimatedTax = round2(netTaxableProfit * 0.30);
   const takeHomeProfit = round2(netTaxableProfit - estimatedTax);
-  const totalKitchenCompletedValue = categoryRows.reduce(
-    (total, row) => total + row.kitchenCompletedValue,
-    0
-  );
+  const totalItemRevenue = categoryRows.reduce((sum, row) => sum + row.revenue, 0);
   const categories = categoryRows.map((row) => ({
     ...row,
-    share: totalKitchenCompletedValue
-      ? Math.round((row.kitchenCompletedValue / totalKitchenCompletedValue) * 100)
-      : 0
+    share: totalItemRevenue ? Math.round((row.revenue / totalItemRevenue) * 100) : 0
   }));
 
   const topItems = ((wantItems ? facets.topItems : []) || [])
     .map((row) => ({
       name: row.name || row._id || 'Unknown item',
       quantity: Number(row.quantity) || 0,
-      revenue: round2(row.revenue),
-      kitchenCompletedValue: round2(row.kitchenCompletedValue)
+      revenue: round2(row.revenue)
     }));
   const itemTotals = (wantItems ? facets.itemTotals : [])?.[0] || {};
 
@@ -698,9 +679,6 @@ const getUnifiedReport = async ({ start, end, role, staffId, section } = {}) => 
       cancelledOrders: totals.cancelledOrders || 0,
       unpaidOrders: Math.max(0, totalOrders - paidOrders - (totals.cancelledOrders || 0)),
       paidRevenue,
-      kitchenCompletedOrderValue: round2(totals.kitchenCompletedOrderValue),
-      outstandingRevenue,
-      refundedValue: round2(totals.refundedValue),
       averageOrderValue: paidOrders ? round2(paidRevenue / paidOrders) : 0,
       avgCookingMinutes: totals.avgCookingMinutes ? Math.round(totals.avgCookingMinutes) : 0,
       unitsSold: Number(totals.unitsSold) || 0
@@ -727,7 +705,7 @@ const getUnifiedReport = async ({ start, end, role, staffId, section } = {}) => 
       .map((row) => ({ channel: row._id, count: row.count })),
     categories,
     topItems,
-    itemSummary: wantItems ? { unitsOrdered: Number(itemTotals.unitsOrdered) || 0 } : undefined,
+    itemSummary: wantItems ? { unitsSold: Number(itemTotals.unitsSold) || 0 } : undefined,
     staff,
     staffDetail,
     taxSummary: {
@@ -762,16 +740,11 @@ const buildCsv = (report) => {
     rows.push(
       ['SUMMARY'],
       ['Total orders', t.totalOrders],
-      ['Paid orders', t.paidOrders],
+      ['Kitchen-completed orders', t.paidOrders],
       ['Cancelled orders', t.cancelledOrders],
-      ['Unpaid orders', t.unpaidOrders],
-      ['Paid revenue (ETB)', t.paidRevenue],
+      ['Kitchen-completed order value (ETB)', t.paidRevenue],
       ['Units sold', t.unitsSold],
-      ...(wantItems ? [['Units ordered', report.itemSummary?.unitsOrdered || 0]] : []),
-      ...(wantItems ? [['Kitchen completed order value (ETB)', t.kitchenCompletedOrderValue]] : []),
-      ['Outstanding revenue (ETB)', t.outstandingRevenue],
-      ['Refunded value (ETB)', t.refundedValue],
-      ['Average order value (ETB)', t.averageOrderValue],
+      ...(wantItems ? [['Units sold in kitchen-completed orders', report.itemSummary?.unitsSold || 0]] : []),
       ['Average cooking minutes', t.avgCookingMinutes],
       []
     );
@@ -780,7 +753,7 @@ const buildCsv = (report) => {
   if (wantSales) {
     rows.push(
       ['DAILY'],
-      ['Date', 'Orders', 'Paid revenue (ETB)'],
+      ['Date', 'Orders', 'Kitchen-completed value (ETB)'],
       ...report.daily.map((row) => [row.date, row.orders, row.paidRevenue]),
       [],
       ['PAYMENT METHODS'],
@@ -788,7 +761,7 @@ const buildCsv = (report) => {
       ...report.paymentMethods.map((row) => [row.method, row.count, row.amount, row.share]),
       [],
       ['BUSIEST HOURS'],
-      ['Hour', 'Orders', 'Paid revenue (ETB)'],
+      ['Hour', 'Orders', 'Kitchen-completed value (ETB)'],
       ...report.hourly.map((row) => [row.hour, row.orders, row.paidRevenue]),
       [],
       ['ORDER CHANNELS'],
@@ -805,14 +778,12 @@ const buildCsv = (report) => {
   if (wantItems) {
     rows.push(
       ['TOP ITEMS'],
-      ['Item', 'Units ordered', 'Paid revenue (ETB)', 'Kitchen completed value (ETB)'],
-      ...report.topItems.map((row) => [row.name, row.quantity, row.revenue, row.kitchenCompletedValue]),
+      ['Item', 'Units sold', 'Kitchen-completed value (ETB)'],
+      ...report.topItems.map((row) => [row.name, row.quantity, row.revenue]),
       [],
       ['ITEMS BY CATEGORY'],
-      ['Category', 'Items ordered', 'Paid revenue (ETB)', 'Kitchen completed value (ETB)', 'Kitchen completed share %'],
-      ...report.categories.map((row) => [
-        row.category, row.itemsOrdered, row.revenue, row.kitchenCompletedValue, row.share
-      ]),
+      ['Category', 'Items sold', 'Kitchen-completed value (ETB)', 'Share %'],
+      ...report.categories.map((row) => [row.category, row.itemsSold, row.revenue, row.share]),
       []
     );
   }
@@ -835,8 +806,7 @@ const buildCsv = (report) => {
         ['Cancelled orders', summary.cancelledOrders],
         ['Completion rate (%)', summary.completionRate],
         ...(includeRevenue ? [
-          ['Paid revenue (ETB)', summary.paidRevenue],
-          ['Outstanding revenue (ETB)', summary.outstandingRevenue]
+          ['Kitchen-completed order value (ETB)', summary.paidRevenue]
         ] : []),
         ['Units sold', summary.unitsSold],
         [],
@@ -1079,20 +1049,17 @@ const buildPdf = (report, PDFDocument) => {
       { label: 'Orders handled', value: (summary.totalOrders || 0).toLocaleString('en-ET'), color: '#2f6fb5' },
       { label: 'Completed', value: (summary.completedOrders || 0).toLocaleString('en-ET'), sub: `${summary.completionRate || 0}% completion`, color: '#1f6f5c' },
       ...(includeRevenue ? [
-        { label: 'Paid revenue', value: money(summary.paidRevenue), color: '#1f6f5c' },
-        { label: 'Outstanding', value: money(summary.outstandingRevenue), color: '#c08420' }
+        { label: 'Kitchen-completed value', value: money(summary.paidRevenue), color: '#1f6f5c' }
       ] : []),
       { label: 'Cancelled', value: (summary.cancelledOrders || 0).toLocaleString('en-ET'), color: '#b3402a' },
       { label: 'Units sold', value: (summary.unitsSold || 0).toLocaleString('en-ET'), color: '#6b4fa8' }
     ]);
   } else {
     drawCards([
-      { label: 'Total orders', value: (t.totalOrders || 0).toLocaleString('en-ET'), sub: `${t.paidOrders || 0} paid ┬╖ ${t.cancelledOrders || 0} cancelled`, color: '#2f6fb5' },
-      { label: 'Units sold', value: (t.unitsSold || 0).toLocaleString('en-ET'), sub: 'Unique units on paid orders', color: '#6b4fa8' },
-      { label: 'Paid revenue', value: money(t.paidRevenue), sub: 'Settled payments only', color: '#1f6f5c' },
-      { label: 'Outstanding', value: money(t.outstandingRevenue), sub: `${t.unpaidOrders || 0} unpaid orders`, color: '#c08420' },
-      { label: 'Average order', value: money(t.averageOrderValue), sub: 'Per paid order', color: '#7d7269' },
-      { label: 'Refunded', value: money(t.refundedValue), sub: 'Reversed payments', color: '#b3402a' },
+      { label: 'Total orders', value: (t.totalOrders || 0).toLocaleString('en-ET'), sub: `${t.paidOrders || 0} kitchen-completed · ${t.cancelledOrders || 0} cancelled`, color: '#2f6fb5' },
+      { label: 'Units sold', value: (t.unitsSold || 0).toLocaleString('en-ET'), sub: 'Kitchen-completed orders only', color: '#6b4fa8' },
+      { label: 'Kitchen-completed order value', value: money(t.paidRevenue), sub: 'Cancelled orders excluded', color: '#1f6f5c' },
+      { label: 'Cancelled orders', value: (t.cancelledOrders || 0).toLocaleString('en-ET'), sub: 'Count only', color: '#b3402a' },
       { label: 'Avg cooking', value: `${t.avgCookingMinutes || 0} min`, sub: 'Across all chefs', color: '#6b4fa8' }
     ]);
   }
@@ -1163,15 +1130,9 @@ const buildPdf = (report, PDFDocument) => {
         { key: 'rank', label: '#', width: 0.08, align: 'center' },
         { key: 'name', label: 'Item', width: 0.3 },
         { key: 'quantity', label: 'Qty', width: 0.12, align: 'right' },
-        { key: 'revenue', label: 'Paid revenue', width: 0.23, align: 'right' },
-        { key: 'kitchenCompletedValue', label: 'Kitchen completed', width: 0.27, align: 'right' }
+        { key: 'revenue', label: 'Kitchen completed', width: 0.5, align: 'right' }
       ],
-      report.topItems.map((row, index) => ({
-        ...row,
-        rank: index + 1,
-        revenue: money(row.revenue),
-        kitchenCompletedValue: money(row.kitchenCompletedValue)
-      }))
+      report.topItems.map((row, index) => ({ ...row, rank: index + 1, revenue: money(row.revenue) }))
     );
 
     if (report.categories.length) {
@@ -1179,15 +1140,13 @@ const buildPdf = (report, PDFDocument) => {
       drawTable(
         [
           { key: 'category', label: 'Category', width: 0.27 },
-          { key: 'itemsOrdered', label: 'Items ordered', width: 0.17, align: 'right' },
-          { key: 'revenue', label: 'Paid revenue', width: 0.2, align: 'right' },
-          { key: 'kitchenCompletedValue', label: 'Kitchen completed', width: 0.24, align: 'right' },
-          { key: 'share', label: 'Kitchen share', width: 0.12, align: 'right' }
+          { key: 'itemsSold', label: 'Items sold', width: 0.22, align: 'right' },
+          { key: 'revenue', label: 'Kitchen completed', width: 0.42, align: 'right' },
+          { key: 'share', label: 'Share', width: 0.16, align: 'right' }
         ],
         report.categories.map((row) => ({
           ...row,
           revenue: money(row.revenue),
-          kitchenCompletedValue: money(row.kitchenCompletedValue),
           share: `${row.share}%`
         }))
       );

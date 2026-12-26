@@ -274,8 +274,8 @@ const ReportsTab = () => {
     }
   };
 
-  const peakKitchenCompletedValue = useMemo(
-    () => Math.max(1, ...items.map((row) => Number(row.kitchenCompletedValue) || 0)),
+  const peakCompletedOrderValue = useMemo(
+    () => Math.max(1, ...items.map((row) => Number(row.revenue) || 0)),
     [items]
   );
 
@@ -423,27 +423,23 @@ const ReportsTab = () => {
                     <strong className="kpi-value">{items.length}</strong>
                   </div>
                   <div className="kpi-card">
-                    <span className="kpi-label">Units Ordered</span>
-                    <strong className="kpi-value">{itemSummary?.unitsOrdered || 0}</strong>
-                  </div>
-                  <div className="kpi-card">
-                    <span className="kpi-label">Total Paid Revenue</span>
-                    <strong className="kpi-value">{formatMoney(reportTotals?.paidRevenue)}</strong>
+                    <span className="kpi-label">Units Sold</span>
+                    <strong className="kpi-value">{itemSummary?.unitsSold || 0}</strong>
                   </div>
                   <div className="kpi-card">
                     <span className="kpi-label">Kitchen Completed Order Value</span>
-                    <strong className="kpi-value">{formatMoney(reportTotals?.kitchenCompletedOrderValue)}</strong>
+                    <strong className="kpi-value">{formatMoney(reportTotals?.paidRevenue)}</strong>
                   </div>
                   <div className="kpi-card">
-                    <span className="kpi-label">Outstanding Order Value</span>
-                    <strong className="kpi-value">{formatMoney(reportTotals?.outstandingRevenue)}</strong>
+                    <span className="kpi-label">Cancelled Orders</span>
+                    <strong className="kpi-value">{reportTotals?.cancelledOrders || 0}</strong>
                   </div>
                 </div>
 
                 {activeTab === 'items' && (
                   <div className="charts-grid">
                     <div className="chart-card">
-                      <h2>Top Ordered Items (Units Ordered)</h2>
+                      <h2>Top Items (Kitchen Completed)</h2>
                       <ResponsiveContainer width="100%" height={300}>
                         <BarChart
                           data={[...items].sort((a, b) => (Number(b.quantity) || 0) - (Number(a.quantity) || 0)).slice(0, 8)}
@@ -455,7 +451,7 @@ const ReportsTab = () => {
                           <YAxis type="category" dataKey="name" width={120} tick={{ fontSize: 11 }} />
                           <Tooltip />
                           <Legend />
-                          <Bar dataKey="quantity" name="Units Ordered" fill="#1e3a2f" />
+                          <Bar dataKey="quantity" name="Units Sold" fill="#1e3a2f" />
                         </BarChart>
                       </ResponsiveContainer>
                     </div>
@@ -465,7 +461,7 @@ const ReportsTab = () => {
                         <PieChart>
                           <Pie
                             data={items}
-                            dataKey="kitchenCompletedValue"
+                            dataKey="revenue"
                             nameKey="name"
                             cx="50%"
                             cy="50%"
@@ -504,7 +500,7 @@ const ReportsTab = () => {
                 )}
 
                 <div className="chart-card">
-                  <h2>Kitchen-completed Value by Menu Item</h2>
+                  <h2>Kitchen Completed Order Value by Menu Item</h2>
                   <div className="bar-chart">
                     {itemPagination.pageItems.map((row) => (
                       <div key={row._id || row.name} className="bar-row">
@@ -512,10 +508,10 @@ const ReportsTab = () => {
                         <div className="bar-track">
                           <div
                             className="bar-fill"
-                            style={{ width: `${((Number(row.kitchenCompletedValue) || 0) / peakKitchenCompletedValue) * 100}%` }}
+                            style={{ width: `${((Number(row.revenue) || 0) / peakCompletedOrderValue) * 100}%` }}
                           />
                         </div>
-                        <span className="bar-value">{formatMoney(row.kitchenCompletedValue)}</span>
+                        <span className="bar-value">{formatMoney(row.revenue)}</span>
                       </div>
                     ))}
                   </div>
@@ -560,19 +556,16 @@ const ReportsTab = () => {
                           <th>#</th>
                           <th>Menu Item</th>
                           <th className="sortable" onClick={() => setItemSort(s => ({ key: 'quantity', dir: s.key === 'quantity' && s.dir === 'asc' ? 'desc' : 'asc' }))}>
-                            Units Ordered {itemSort.key === 'quantity' ? (itemSort.dir === 'asc' ? '▲' : '▼') : ''}
+                            Units Sold {itemSort.key === 'quantity' ? (itemSort.dir === 'asc' ? '▲' : '▼') : ''}
                           </th>
                           <th className="sortable" onClick={() => setItemSort(s => ({ key: 'revenue', dir: s.key === 'revenue' && s.dir === 'asc' ? 'desc' : 'asc' }))}>
-                            Paid Revenue {itemSort.key === 'revenue' ? (itemSort.dir === 'asc' ? '▲' : '▼') : ''}
-                          </th>
-                          <th className="sortable" onClick={() => setItemSort(s => ({ key: 'kitchenCompletedValue', dir: s.key === 'kitchenCompletedValue' && s.dir === 'asc' ? 'desc' : 'asc' }))}>
-                            Kitchen Completed Value {itemSort.key === 'kitchenCompletedValue' ? (itemSort.dir === 'asc' ? '▲' : '▼') : ''}
+                            Kitchen Completed Order Value {itemSort.key === 'revenue' ? (itemSort.dir === 'asc' ? '▲' : '▼') : ''}
                           </th>
                         </tr>
                       </thead>
                       <tbody>
                         {[...items].sort((a, b) => {
-                          const valueKey = itemSort.key === 'revenue' ? 'revenue' : itemSort.key;
+                          const valueKey = itemSort.key === 'revenue' ? 'revenue' : 'quantity';
                           const av = Number(a[valueKey]) || 0;
                           const bv = Number(b[valueKey]) || 0;
                           return itemSort.dir === 'asc' ? av - bv : bv - av;
@@ -582,7 +575,6 @@ const ReportsTab = () => {
                             <td className="item-name">{row.name}</td>
                             <td className="num-cell">{row.quantity || 0}</td>
                             <td className="num-cell">{formatMoney(row.revenue)}</td>
-                            <td className="num-cell">{formatMoney(row.kitchenCompletedValue)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -640,24 +632,14 @@ const ReportsTab = () => {
                     </div>
                     {REVENUE_ROLES.includes(staffDetail.role) && (
                       <div className="summary-item">
-                        <span>Paid Revenue</span>
+                        <span>Kitchen Completed Order Value</span>
                         <strong>{formatMoney(staffDetail.summary?.paidRevenue)}</strong>
                       </div>
                     )}
                     <div className="summary-item">
-                      <span>Completed</span>
-                      <strong>{staffDetail.summary?.completedOrders || 0}</strong>
-                    </div>
-                    <div className="summary-item">
                       <span>Completion Rate</span>
                       <strong>{staffDetail.summary?.completionRate || 0}%</strong>
                     </div>
-                    {REVENUE_ROLES.includes(staffDetail.role) && (
-                      <div className="summary-item">
-                        <span>Outstanding</span>
-                        <strong>{formatMoney(staffDetail.summary?.outstandingRevenue)}</strong>
-                      </div>
-                    )}
                     <div className="summary-item">
                       <span>Cancelled</span>
                       <strong>{staffDetail.summary?.cancelledOrders || 0}</strong>
@@ -757,7 +739,7 @@ const ReportsTab = () => {
                   <div className="kpi-card">
                     <span
                       className="kpi-label"
-                      title="Unique units on paid cafe orders, matching the Menu Items Report. Per-staff unit totals are attributed separately."
+                      title="Units on kitchen-completed cafe orders. Per-staff unit totals are attributed separately."
                     >
                       Total Units Sold
                     </span>
@@ -766,9 +748,9 @@ const ReportsTab = () => {
                   {showStaffRevenue && (
                     <div
                       className="kpi-card"
-                      title="Unique paid order totals, matching the Menu Items Report. Per-staff revenue and units are attributed separately."
+                      title="Kitchen-completed order value, matching the Menu Items Report. Per-staff value and units are attributed separately."
                     >
-                      <span className="kpi-label">Total Paid Revenue</span>
+                      <span className="kpi-label">Kitchen Completed Order Value</span>
                       <strong className="kpi-value">{formatMoney(reportTotals?.paidRevenue)}</strong>
                     </div>
                   )}
@@ -793,8 +775,8 @@ const ReportsTab = () => {
                           <th>Name</th>
                           <th>Role</th>
                           <th>Orders Handled</th>
-                          <th title="Units on paid orders attributed to this staff member. Staff totals may overlap.">Units Sold</th>
-                          {showStaffRevenue && <th>Total Revenue</th>}
+                          <th title="Units on kitchen-completed orders attributed to this staff member. Staff totals may overlap.">Units Sold</th>
+                          {showStaffRevenue && <th>Kitchen Completed Order Value</th>}
                           <th>Action</th>
                         </tr>
                       </thead>
@@ -836,7 +818,7 @@ const ReportsTab = () => {
 
                 {showStaffRevenue && (
                   <div className="chart-card">
-                    <h2>Revenue by Waiter and Delivery Staff</h2>
+                    <h2>Kitchen Completed Order Value by Waiter and Delivery Staff</h2>
                     <div className="bar-chart">
                       {revenueStaffPagination.pageItems.map((row) => (
                         <div key={row.staffId || row._id} className="bar-row">

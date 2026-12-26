@@ -8,8 +8,11 @@ test('item reports include active unpaid orders without counting them as paid re
   const originalAll = Order._all;
   const originalExpenseAggregate = Expense.aggregate;
   const createdAt = new Date('2026-12-26T09:00:00.000Z');
+  const pushedFilters = [];
 
-  Order._all = async () => [
+  Order._all = async (_connection, options) => {
+    pushedFilters.push(options?.filter);
+    return [
     {
       _id: 'in-progress-order',
       createdAt,
@@ -58,7 +61,8 @@ test('item reports include active unpaid orders without counting them as paid re
       totalAmount: 40,
       items: [{ name: 'Coffee', category: 'drinks', quantity: 4, price: 10 }]
     }
-  ];
+    ];
+  };
   Expense.aggregate = async () => [];
 
   try {
@@ -68,22 +72,24 @@ test('item reports include active unpaid orders without counting them as paid re
       section: 'items'
     });
 
-    assert.equal(report.itemSummary.unitsOrdered, 8);
+    assert.equal(report.itemSummary.unitsSold, 5);
     assert.deepEqual(report.topItems, [{
       name: 'Coffee',
-      quantity: 8,
-      revenue: 30,
-      kitchenCompletedValue: 50
+      quantity: 5,
+      revenue: 50
     }]);
     assert.deepEqual(report.categories, [{
       category: 'drinks',
-      itemsOrdered: 8,
-      revenue: 30,
-      kitchenCompletedValue: 50,
+      itemsSold: 5,
+      revenue: 50,
       share: 100
     }]);
-    assert.equal(report.totals.paidRevenue, 30);
-    assert.equal(report.totals.kitchenCompletedOrderValue, 50);
+    assert.equal(report.totals.paidRevenue, 50);
+    assert.equal(report.totals.cancelledOrders, 1);
+    assert.equal(report.totals.averageOrderValue, 25);
+    assert.equal(pushedFilters.length, 1);
+    assert.ok(pushedFilters[0].createdAt.$gte instanceof Date);
+    assert.ok(pushedFilters[0].createdAt.$lt instanceof Date);
   } finally {
     Order._all = originalAll;
     Expense.aggregate = originalExpenseAggregate;

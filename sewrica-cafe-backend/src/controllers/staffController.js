@@ -41,7 +41,6 @@ const assignChef = async (req, res) => {
     if (!order) {
       return res.status(404).json({ message: 'Order not found' });
     }
-
     // Verify chef exists and has correct role
     const chef = await User.findOne({ _id: chefId, role: 'cook', isActive: true });
     if (!chef) {
@@ -153,6 +152,9 @@ const completeCooking = async (req, res) => {
     if (!order) {
       return res.status(404).json({ message: 'Order not found' });
     }
+    if (order.paymentStatus === 'refunded') {
+      return res.status(409).json({ message: 'A refunded order cannot be completed by the kitchen' });
+    }
 
     // Verify this chef is assigned
     if (order.assignedChef?.toString() !== req.user._id.toString()) {
@@ -167,6 +169,20 @@ const completeCooking = async (req, res) => {
     order.cookingCompletedAt = cookingCompletedAt;
     order.cookingTime = cookingTime;
     order.status = 'ready';
+    order.statusHistory = order.statusHistory || [];
+    order.statusHistory.push({
+      status: 'ready',
+      changedBy: req.user._id,
+      changedAt: cookingCompletedAt,
+      notes: 'Cooking completed; order marked paid'
+    });
+    if (order.paymentStatus !== 'completed') {
+      order.paymentStatus = 'completed';
+      order.paidAt = cookingCompletedAt;
+      order.processedAt = cookingCompletedAt;
+      order.processedBy = req.user._id;
+      order.processedByName = req.user.name || '';
+    }
     await order.save();
 
     res.json({

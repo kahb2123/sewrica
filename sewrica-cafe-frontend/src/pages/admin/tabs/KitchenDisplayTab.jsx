@@ -245,8 +245,7 @@ const KitchenDisplayTab = ({ readOnly = false, tvMode = false }) => {
         await staffService.updateKitchenOrderStatus(
           order._id,
           step,
-          '',
-          userRole === 'admin' && step === 'ready'
+          ''
         );
       }
       setOrders((prev) => prev.filter((item) => item._id !== order._id));

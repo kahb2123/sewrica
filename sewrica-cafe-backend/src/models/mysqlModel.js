@@ -807,6 +807,36 @@ const aggregate = async (documents, pipeline, model) => {
   return rows;
 };
 
+const SQL_FILTER_OPERATORS = new Set([
+  '$eq', '$ne', '$gt', '$gte', '$lt', '$lte', '$in', '$nin', '$exists', '$regex', '$options'
+]);
+
+const getSqlPrefilter = (filter = {}) => {
+  const subset = {};
+
+  for (const [field, condition] of Object.entries(filter)) {
+    if (field === '$and' && Array.isArray(condition)) {
+      const children = condition.map(getSqlPrefilter).filter(Boolean);
+      if (children.length) subset.$and = children;
+      continue;
+    }
+
+    if (field.startsWith('$') || field.includes('.')) continue;
+    if (condition && typeof condition === 'object'
+      && !(condition instanceof Date)
+      && !(condition instanceof RegExp)
+      && !Array.isArray(condition)) {
+      const operators = Object.keys(condition);
+      if (!operators.length || operators.some((operator) =>
+        !operator.startsWith('$') || !SQL_FILTER_OPERATORS.has(operator))) continue;
+    }
+
+    subset[field] = condition;
+  }
+
+  return Object.keys(subset).length ? subset : null;
+};
+
 const createModel = (name, options = {}) => {
   const collection = options.collection || `${name.toLowerCase()}s`;
   const table = TABLES[name];
@@ -1399,7 +1429,10 @@ const createModel = (name, options = {}) => {
       return new Query((connection) => Model._all(connection, { recentLimit }));
     }
     static find(query = {}, projection) {
-      const q = new Query(async (connection) => (await Model._all(connection)).filter((doc) => matches(doc, query)));
+      const sqlPrefilter = getSqlPrefilter(query);
+      const q = new Query(async (connection) =>
+        (await Model._all(connection, sqlPrefilter ? { filter: sqlPrefilter } : undefined))
+          .filter((doc) => matches(doc, query)));
       if (projection) q.select(projection);
       return q;
     }
@@ -1410,7 +1443,10 @@ const createModel = (name, options = {}) => {
       return q;
     }
     static findOne(query = {}, projection) {
-      const q = new Query(async (connection) => (await Model._all(connection)).find((doc) => matches(doc, query)) || null);
+      const sqlPrefilter = getSqlPrefilter(query);
+      const q = new Query(async (connection) =>
+        (await Model._all(connection, sqlPrefilter ? { filter: sqlPrefilter } : undefined))
+          .find((doc) => matches(doc, query)) || null);
       if (projection) q.select(projection);
       return q;
     }
@@ -1599,7 +1635,11 @@ const createModel = (name, options = {}) => {
       } finally { if (ownConnection) connection.release(); }
     }
     static async aggregate(pipeline = []) {
-      return aggregate(await Model._all(), pipeline, Model);
+      const sqlPrefilter = pipeline[0]?.$match
+        ? getSqlPrefilter(pipeline[0].$match)
+        : null;
+      const documents = await Model._all(undefined, sqlPrefilter ? { filter: sqlPrefilter } : undefined);
+      return aggregate(documents, pipeline, Model);
     }
     static async startSession() {
       const connection = await database.getConnection();

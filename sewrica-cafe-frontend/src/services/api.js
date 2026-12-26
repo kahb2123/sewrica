@@ -1678,12 +1678,11 @@ export const staffService = {
     }
   },
 
-  updateKitchenOrderStatus: async (orderId, status, notes = '', confirmPayment = false) => {
+  updateKitchenOrderStatus: async (orderId, status, notes = '') => {
     try {
       const response = await api.patch(`/staff/orders/${orderId}/status`, {
         status,
-        notes,
-        confirmPayment
+        notes
       });
       return response.data;
     } catch (error) {

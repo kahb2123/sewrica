@@ -404,17 +404,7 @@ const createStaffOrder = async (req, res) => {
 const updateOrderStatus = async (req, res) => {
   try {
     const { id } = req.params;
-    const { status, notes, confirmPayment = false } = req.body;
-
-    if (typeof confirmPayment !== 'boolean') {
-      return res.status(400).json({ message: 'confirmPayment must be a boolean' });
-    }
-    if (confirmPayment && status !== 'ready') {
-      return res.status(400).json({ message: 'Payment can only be confirmed when the kitchen marks an order ready' });
-    }
-    if (confirmPayment && req.user.role !== 'admin') {
-      return res.status(403).json({ message: 'Only an admin can confirm payment from the kitchen display' });
-    }
+    const { status, notes } = req.body;
 
     console.log('≡ƒô¥ Update order status request:');
     console.log('   Order ID:', id);
@@ -448,8 +438,8 @@ const updateOrderStatus = async (req, res) => {
     const currentStatus = order.status;
     const paymentWasAlreadyCompleted = order.paymentStatus === 'completed';
 
-    if (confirmPayment && order.paymentStatus === 'refunded') {
-      return res.status(409).json({ message: 'A refunded order cannot be marked paid from the kitchen display' });
+    if (status === 'ready' && order.paymentStatus === 'refunded') {
+      return res.status(409).json({ message: 'A refunded order cannot be completed by the kitchen' });
     }
 
     if (currentStatus === status) {
@@ -538,8 +528,8 @@ const updateOrderStatus = async (req, res) => {
       status,
       changedBy: req.user._id,
       changedAt: new Date(),
-      notes: confirmPayment && !paymentWasAlreadyCompleted
-        ? `${notes || `Status changed from ${oldStatus} to ${status} by ${userRole}`}; payment confirmed in kitchen display (${order.paymentMethod})`
+      notes: status === 'ready' && !paymentWasAlreadyCompleted
+        ? `${notes || `Status changed from ${oldStatus} to ${status} by ${userRole}`}; order marked paid when kitchen completed it`
         : notes || `Status changed from ${oldStatus} to ${status} by ${userRole}`
     });
 
@@ -554,7 +544,7 @@ const updateOrderStatus = async (req, res) => {
       order.cookingTime = Math.round(diffMs / 60000);
     }
 
-    if (confirmPayment && !paymentWasAlreadyCompleted) {
+    if (status === 'ready' && !paymentWasAlreadyCompleted) {
       const paidAt = new Date();
       order.paymentStatus = 'completed';
       order.paidAt = paidAt;
